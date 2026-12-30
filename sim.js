@@ -1,4 +1,4 @@
-// Vật lý thuần, không vẽ gì ở đây. Chạy cố định 60 bước/giây.
+// Pure physics, no drawing. Fixed 60 steps per second.
 const T = 16, PW = 10, PH = 13;
 const P = { run: 1.75, acc: .24, stop: .3, air: .34, turn: .6, kick: 1.7, lock: 6, dive: 6.5, g: .25, jump: -5.1, wall: -4.7, bounce: -5.3, fall: 4.6, slide: 1, coyote: 6, buffer: 10 };
 const SLIME = { period: 200, calm: 115 };
@@ -8,9 +8,9 @@ function buildLevel(d) {
   const rect = (x, y, w, h, v) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < L.w && j < L.h) L.g[j * L.w + i] = v; };
   for (const op of d.ops.trim().split(/[\n;]+/)) {
     const [k, ...r] = op.trim().split(/\s+/), [a, b, c, e] = r.map(Number);
-    if (k === 'open') rect(a, b, c, e, 0);        // khoét khoảng trống: x y rộng cao
-    else if (k === 'block') rect(a, b, c, e, 1);  // đặt khối đất
-    else if (k === 'pit') { rect(a, b, c, 1, 2); }          // hố gai: x y rộng (y = hàng mặt đất)
+    if (k === 'open') rect(a, b, c, e, 0);        // carve open space: x y width height
+    else if (k === 'block') rect(a, b, c, e, 1);  // place solid ground
+    else if (k === 'pit') { rect(a, b, c, 1, 2); }          // spike pit: x y width (y = ground row)
     else if (k === 'spikes') rect(a, b, c, 1, 2);
     else if (k === 'start') L.start = { x: a * T + 3, y: b * T - PH };
     else if (k === 'door') L.door = { x: a * T, y: b * T };
@@ -48,7 +48,7 @@ function step(L, S, inp, ev) {
   if (!held && S.cut && S.vy < 0) { S.vy *= .5; S.cut = false; }
   if (S.vy >= 0) S.cut = false;
   S.vy = Math.min(S.vy + P.g + (inp.down && !S.ground ? .3 : 0), inp.down ? P.dive : P.fall);
-  // ngang
+  // horizontal
   S.wall = 0;
   if (S.lock) S.lock--;
   else {
@@ -66,14 +66,14 @@ function step(L, S, inp, ev) {
       if (!S.ground && inp.x === side) { S.wall = side; if (!inp.down && S.vy > P.slide) S.vy = P.slide; }
     }
   }
-  // đứng sát vách trên không là bật được, không cần giữ phím về phía vách
+  // airborne next to a wall is enough to wall jump, no need to hold toward it
   if (!S.ground) for (const d of [S.dir, -S.dir]) if (hits(L, S.x + d * 3, S.y)) { S.ws = d; S.wco = P.coyote; break; }
-  // dọc
+  // vertical
   const ny = S.y + S.vy, was = S.ground, v = S.vy; S.ground = false;
   if (!hits(L, S.x, ny)) S.y = ny;
   else if (S.vy > 0) { S.y = Math.floor((ny + PH) / T) * T - PH; S.vy = 0; S.ground = true; if (!was) ev && ev('land', v); }
   else { S.y = Math.ceil(ny / T) * T; S.vy = 0; }
-  // nguy hiểm
+  // hazards
   const cx = S.x + PW / 2, x2 = S.x + PW, y2 = S.y + PH;
   for (let j = Math.floor(S.y / T); j <= Math.floor((y2 - .01) / T); j++) for (let i = Math.floor(S.x / T); i <= Math.floor(x2 / T); i++)
     if (cell(L, i, j) === 2 && y2 > j * T + 9 && x2 > i * T + 2 && S.x < i * T + 14) S.dead = 1;

@@ -30,7 +30,7 @@ function hud() {
 }
 for (const [id, i] of [['keys', 'key'], ['carrots', 'carrot']]) { const c = $(id).firstElementChild; c.width = ICON[i].width; c.height = ICON[i].height; c.getContext('2d').drawImage(ICON[i], 0, 0); }
 
-// hạt
+// particles
 const puff = (x, y, n, sp = 1, up = .4) => { for (let i = 0; i < n; i++) parts.push({ k: 'puff', x: x + (Math.random() - .5) * 8, y: y - Math.random() * 3, vx: (Math.random() - .5) * sp, vy: -Math.random() * up, r: 2 + Math.random() * 3, t: 0, m: 16 + Math.random() * 12 }); };
 const ring = (x, y, col, R = 14) => parts.push({ k: 'ring', x, y, col, R, t: 0, m: 20 });
 const flash = (x, y) => parts.push({ k: 'flash', x, y, t: 0, m: 7 });
@@ -55,15 +55,15 @@ function tick() {
       if (S.wall && S.vy > 0 && S.t % 4 === 0) parts.push({ k: 'puff', x: S.x + 5 + S.dir * 5, y: S.y + 2, vx: 0, vy: -.3, r: 2, t: 0, m: 14 });
       L.items.forEach((it, i) => { if (!got.has(i) && touches(S, it, 7)) { got.add(i); if (it.k === 'key') { Sound.play('key'); flash(it.x, it.y); ring(it.x, it.y, PAL.y, 24); bits(it.x, it.y, [PAL.y, PAL.w, PAL.Y]); stop = 5; } else { Sound.play('c', combo++); ring(it.x, it.y, '#fff'); } hud(); } });
       L.flags.forEach(f => { if (cp !== f && !f.on && Math.abs(S.x - f.x) < 14 && S.y < f.y && S.y > f.y - 40) { f.on = true; cp = f; Sound.play('flag'); bits(f.x + 8, f.y - 34, [PAL.r, PAL.y, PAL.w, PAL.c], 16); } });
-      if (S.dead) { deadT = 1; deaths++; shake = still ? 0 : 7; Sound.play('dead'); flash(S.x + 5, S.y + 6); bits(S.x + 5, S.y + 6, [PAL.t, PAL.w, SCARVES[save.scarf][0]], 18, 3); }
+      if (S.dead) { deadT = 1; deaths++; shake = still ? 0 : 7; Sound.play('dead'); flash(S.x + 5, S.y + 6); bits(S.x + 5, S.y + 6, [PAL.e, PAL.h, SCARVES[save.scarf][0]], 18, 3); }
       else if (S.win) finish();
     }
   } else if (mode === 'win' && anim.t % 14 === 0) bits(cam.x + Math.random() * VW, cam.y + Math.random() * VH * .5, [PAL.r, PAL.y, PAL.c, PAL.g], 14);
   if (mode === 'pause') return;
   sq *= .82; if (shake) shake--; for (const k in pops) if (pops[k]) pops[k]--;
   parts = parts.filter(p => { p.t++; if (p.vx !== undefined) { p.x += p.vx; p.y += p.vy; if (p.k === 'bit') p.vy += .14; } return p.t < p.m; });
-  // khăn quàng bay theo quán tính
-  scarf[0].x = S.x + 5 - S.dir * 3; scarf[0].y = S.y + 8;
+  // scarf trails behind with inertia
+  scarf[0].x = S.x + 5 - S.dir * 2; scarf[0].y = S.y + 7;
   for (let i = 1; i < scarf.length; i++) { const p = scarf[i], q = scarf[i - 1]; p.y += .35 + Math.sin(anim.t * .3 - i) * .35; p.x -= S.dir * .3; const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1; if (d > 2.3) { p.x = q.x + dx / d * 2.3; p.y = q.y + dy / d * 2.3; } }
   if (mode !== 'menu' && !deadT) { const a = clampCam(aim()); cam.x += (a.x - cam.x) * .06; cam.y += (a.y - cam.y) * .1; }
 }
@@ -72,19 +72,19 @@ function finish() {
   const [k, c] = hud(), all = L.items.length - 3, b = save.best[lv] || { k: 0, c: 0 }, s = (frames / 60).toFixed(1);
   save.best[lv] = { k: Math.max(b.k, k), c: Math.max(b.c, c), s: Math.min(b.s || 1e9, +s) }; save.un = Math.max(save.un, Math.min(LEVELS.length, lv + 2)); store();
   Sound.play('win'); setMode('win'); const last = lv === LEVELS.length - 1;
-  $('wTitle').textContent = last ? 'Hết 5 màn rồi!' : 'Về hang rồi!';
+  $('wTitle').textContent = last ? 'All 5 levels done!' : 'Home safe!';
   $('wKeys').replaceChildren(...[0, 1, 2].map(i => { const q = document.createElement('canvas'); q.width = ICON.key.width; q.height = ICON.key.height; q.style.cssText = 'width:80px;opacity:' + (i < k ? 1 : .2); q.getContext('2d').drawImage(ICON.key, 0, 0); return q; }));
-  $('wStats').textContent = `Cà rốt ${c}/${all} · ${s} giây · ngã ${deaths} lần`; $('bNext').hidden = last; ($(last ? 'bAgain' : 'bNext')).focus({ preventScroll: true });
+  $('wStats').textContent = `Carrots ${c}/${all} · ${s}s · ${deaths} ${deaths === 1 ? 'fall' : 'falls'}`; $('bNext').hidden = last; ($(last ? 'bAgain' : 'bNext')).focus({ preventScroll: true });
 }
 
-/* ---------- vẽ ---------- */
+/* ---------- drawing ---------- */
 const at = (s, x, y, flip) => { x = Math.round(x); y = Math.round(y); if (!flip) return g.drawImage(s, x, y); g.save(); g.translate(x + s.width, y); g.scale(-1, 1); g.drawImage(s, 0, 0); g.restore(); };
 function circle(x, y, r, col) { blob(g, col, x, y, Math.max(0, Math.round(r))); }
 function draw() {
   const sh = shake ? (Math.random() - .5) * shake : 0, cx = Math.round(cam.x + sh), cy = Math.round(cam.y + sh), t = anim.t;
   const band = VH / 5; g.fillStyle = C.sky[0]; g.fillRect(0, 0, VW, VH); g.fillStyle = C.sky[1]; g.fillRect(0, band * 1.6, VW, VH);
   for (const n of [0, 1]) { const o = -(((cx * (n ? .3 : .16) + t * (n ? .06 : .03)) % 384) + 384) % 384, y = Math.round(VH * (n ? .52 : .3) - cy * .05 + L.h * .4); for (let x = o; x < VW; x += 384) g.drawImage(CLOUDS[n], x | 0, y); g.fillStyle = n ? C.cloud : C.sky[2]; g.fillRect(0, y + 119, VW, VH); }
-  g.fillStyle = C.earth; // ngoài biên màn là đất
+  g.fillStyle = C.earth; // outside the level is ground
   if (cx < 0) g.fillRect(0, 0, -cx, VH); if (cy < 0) g.fillRect(0, 0, VW, -cy); const rx = L.w * T - cx; if (rx < VW) g.fillRect(rx, 0, VW - rx, VH);
   if (L.h * T - cy < VH) g.fillRect(0, L.h * T - cy, VW, VH);
   g.save(); g.translate(-cx, -cy); g.drawImage(img, 0, 0);
@@ -93,7 +93,7 @@ function draw() {
   L.items.forEach((it, i) => { if (got.has(i) && mode !== 'menu' || !vis(it.x)) return; const s = ICON[it.k === 'key' ? 'key' : 'carrot'], b = Math.sin(t * .08 + it.x * .05) * 2; at(s, it.x - s.width / 2, it.y - s.height / 2 + b); if (it.k === 'key' && (t + i * 9) % 70 < 14) { const q = 7 - Math.abs((t + i * 9) % 70 - 7), a = it.x + 5, c = it.y - 4 + b; px(g, '#fff', a - q / 2, c, q, 1); px(g, '#fff', a, c - q / 2, 1, q); } });
   for (const s of L.slimes) if (vis(s.x)) { const ph = (S.t + (mode === 'menu' ? t : 0) + s.ph) % SLIME.period; let q = ph >= SLIME.calm ? SLEEPER.spiky : ph > SLIME.calm - 26 && ph & 4 ? SLEEPER.warn : SLEEPER.calm[(t >> 4) & 1]; const y = s.y + 9 - q.height; if (pops[s.x]) { const h = q.height - Math.round(pops[s.x] / 3); g.drawImage(q, s.x - 2, s.y + 9 - h, q.width + 2, h); } else at(q, s.x - 1, y); if (ph < SLIME.calm - 40 && ph % 50 < 34) { g.fillStyle = '#fff'; const z = ph % 50 / 5, a = Math.round(s.x + 13 + z / 2), b = Math.round(s.y - 6 - z); g.fillRect(a, b, 4, 1); g.fillRect(a + 2, b + 1, 1, 1); g.fillRect(a + 1, b + 2, 1, 1); g.fillRect(a, b + 3, 4, 1); } }
   L.walkers.forEach((w, i) => { if (S.killed >> i & 1) return; const e = walkerAt(w, mode === 'menu' ? t : S.t); if (vis(e.x)) at(BEETLE[(t >> 3) & 1], e.x - 1, w.y + 2, e.d < 0); });
-  // bướm
+  // butterflies
   for (let i = 0; i < 7; i++) { const b = L.items[(i * 5 + 1) % L.items.length], x = b.x + 30 + Math.sin(t * .017 + i * 2) * 22, y = b.y - 14 + Math.sin(t * .041 + i) * 9, o = (t + i * 3 >> 2) & 1; if (cell(L, x >> 4, y >> 4) === 0) { px(g, C.line, x, y, 1, 3); const c = [PAL.y, PAL.p, PAL.w][i % 3]; px(g, c, x - (o ? 3 : 1), y - 1, o ? 3 : 1, 3); px(g, c, x + 1, y - 1, o ? 3 : 1, 3); } }
   for (const p of parts) if (p.k === 'puff') { const r = p.r * (1 - p.t / p.m); circle(p.x, p.y, r, r > 2 ? '#fff' : '#dff3fb'); }
   if (mode !== 'menu' && !deadT && mode !== 'win') hero(t);
@@ -104,7 +104,7 @@ function draw() {
     if (p.k === 'arc') { g.fillStyle = '#fff'; for (let k = -5; k <= 5; k++) { const w = (1 - Math.abs(k) / 6) * 4 * (1 - u); if (w > .5) g.fillRect(Math.round(p.x - p.d * (3 - Math.abs(k) * .5 + u * 5)), Math.round(p.y + k), Math.ceil(w), 1); } }
   }
   g.restore();
-  // màn che tròn khi chết / hồi sinh
+  // circle wipe on death / respawn
   const R = Math.hypot(VW, VH) * .6; let q = deadT > 16 ? 1 - (deadT - 16) / 17 : wipe ? wipe / 18 : 1;
   if (wipe && ++wipe > 18) wipe = 0;
   if (q < 1) { const X = S.x + 5 - cx, Y = S.y + 6 - cy, r = R * Math.max(0, q); g.fillStyle = C.line; for (let y = 0; y < VH; y++) { const d = y - Y, w = Math.abs(d) < r ? Math.sqrt(r * r - d * d) : 0; if (!w) g.fillRect(0, y, VW, 1); else { g.fillRect(0, y, X - w, 1); g.fillRect(X + w, y, VW, 1); } } }
@@ -118,10 +118,11 @@ function hero(t) {
   const duck = idle && input().down ? .28 : 0;
   const w = Math.round(s.width * (1 + sq * .22)), h = Math.round(s.height * (1 - sq * .2 - duck)), X = Math.round(S.x + 5), Y = Math.round(S.y + PH + 2);
   g.save(); g.translate(X, Y); if (S.dir < 0) g.scale(-1, 1); g.drawImage(s, -(w >> 1), -h, w, h);
-  px(g, C.line, -5, -7, 11, 4); px(g, c1, -4, -6, 9, 2); px(g, c2, 1, -6, 2, 2); g.restore();
+  px(g, C.line, -4, -10, 11, 4); px(g, c1, -3, -9, 9, 2); px(g, c2, -1, -9, 2, 2);
+  px(g, C.line, 2, -9, 5, 4); px(g, C.line, 3, -5, 3, 2); px(g, PAL.e, 3, -9, 3, 3); px(g, PAL.f, 4, -6, 1, 2); g.restore();
 }
 
-/* ---------- điều khiển ---------- */
+/* ---------- controls ---------- */
 function setMode(m) {
   mode = m; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('win').hidden = m !== 'win';
   for (const id of ['top', 'keys', 'carrots', 'lvname']) $(id).hidden = m === 'menu' || m === 'win';
@@ -130,15 +131,15 @@ function setMode(m) {
 const go = n => { load(n); setMode('play'); S.held = true; hint(); document.activeElement?.blur?.(); };
 function menu() {
   const keys = Object.values(save.best).reduce((a, b) => a + b.k, 0);
-  $('levels').replaceChildren(...LEVELS.map((d, i) => { const b = document.createElement('button'), s = document.createElement('small'), ok = i < save.un; b.textContent = i + 1; s.textContent = ok ? (save.best[i]?.k || 0) + '/3' : 'khóa'; b.append(s); b.disabled = !ok; b.setAttribute('aria-label', `Màn ${i + 1}: ${d.name}`); b.onclick = () => { Sound.init(); go(i); }; return b; }));
-  const lab = document.createElement('span'); lab.textContent = `Khăn (${keys}/15 chìa)`;
-  $('scarf').replaceChildren(lab, ...SCARVES.map(([c, , need], i) => { const b = document.createElement('button'); b.style.background = c; b.disabled = keys < need; b.setAttribute('aria-pressed', save.scarf === i); b.setAttribute('aria-label', `Khăn ${i + 1}, cần ${need} chìa`); b.title = `Cần ${need} chìa`; b.onclick = () => { save.scarf = i; store(); menu(); }; return b; }));
-  $('bPlay').textContent = save.best[0] ? 'Chơi tiếp' : 'Chơi'; $('bSound').textContent = 'Tiếng: ' + (save.sound ? 'bật' : 'tắt');
+  $('levels').replaceChildren(...LEVELS.map((d, i) => { const b = document.createElement('button'), s = document.createElement('small'), ok = i < save.un; b.textContent = i + 1; s.textContent = ok ? (save.best[i]?.k || 0) + '/3' : 'locked'; b.append(s); b.disabled = !ok; b.setAttribute('aria-label', `Level ${i + 1}: ${d.name}`); b.onclick = () => { Sound.init(); go(i); }; return b; }));
+  const lab = document.createElement('span'); lab.textContent = `Scarf (${keys}/15 keys)`;
+  $('scarf').replaceChildren(lab, ...SCARVES.map(([c, , need], i) => { const b = document.createElement('button'); b.style.background = c; b.disabled = keys < need; b.setAttribute('aria-pressed', save.scarf === i); b.setAttribute('aria-label', `Scarf ${i + 1}, needs ${need} keys`); b.title = `Needs ${need} keys`; b.onclick = () => { save.scarf = i; store(); menu(); }; return b; }));
+  $('bPlay').textContent = save.best[0] ? 'Continue' : 'Play'; $('bSound').textContent = 'Sound: ' + (save.sound ? 'on' : 'off');
 }
-function input() { const on = k => keys[k] || [...taps.values()].includes(k); const h = [...taps.values()].filter(k => k === 'l' || k === 'r').pop(); /* phím bấm sau thắng */ return { x: h ? (h === 'r' ? 1 : -1) : Math.sign(keys.r - keys.l), jump: !!on('u') || held, down: !!on('d') }; }
+function input() { const on = k => keys[k] || [...taps.values()].includes(k); const h = [...taps.values()].filter(k => k === 'l' || k === 'r').pop(); /* latest key wins */ return { x: h ? (h === 'r' ? 1 : -1) : Math.sign(keys.r - keys.l), jump: !!on('u') || held, down: !!on('d') }; }
 function release() { held = false; taps.clear(); for (const k in keys) keys[k] = 0; lit(); }
 const lit = () => { for (const p of document.querySelectorAll('.pad')) p.classList.toggle('on', [...taps.values()].includes(p.dataset.k)); };
-// cảm ứng: trượt ngón từ nút này sang nút kia vẫn ăn
+// touch: sliding a finger between buttons works
 const padAt = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pad')?.dataset.k || (e.clientX > innerWidth * .6 ? 'u' : '');
 addEventListener('pointerdown', e => {
   if (e.pointerType !== 'mouse' && !document.body.classList.contains('touch')) { document.body.classList.add('touch'); resize(); }
@@ -156,8 +157,8 @@ addEventListener('keydown', e => {
   if (KEY[e.code] && mode === 'play') { e.preventDefault(); Sound.init(); if (!e.repeat) keys[KEY[e.code]] = ++seq; }
 });
 addEventListener('keyup', e => { if (KEY[e.code]) keys[KEY[e.code]] = 0; });
-// gợi ý theo vị trí ở màn 1: [từ ô, đến ô, chữ cho phím, chữ cho cảm ứng]
-const HINTS = [[0, 14, 'A D để chạy, W hoặc Space để nhảy', 'Nút ◀ ▶ để chạy, ▲ để nhảy'], [15, 28, 'Giữ W lâu hơn để nhảy cao hơn', 'Giữ ▲ lâu hơn để nhảy cao hơn'], [58, 66, 'Nhảy lên đầu bọ để hạ nó', 'Nhảy lên đầu bọ để hạ nó'], [68, 77, 'Nhảy áp vào vách, bấm W lần nữa để bật lên. Lặp lại để leo', 'Nhảy áp vào vách, bấm ▲ lần nữa để bật lên. Lặp lại để leo'], [78, 86, 'S để rơi nhanh', '▼ để rơi nhanh']];
+// level 1 hints: [from tile, to tile, keyboard text, touch text]
+const HINTS = [[0, 14, 'A D to run, W or Space to jump', '◀ ▶ to run, ▲ to jump'], [15, 28, 'Hold W longer to jump higher', 'Hold ▲ longer to jump higher'], [58, 66, 'Land on the beetle to squash it', 'Land on the beetle to squash it'], [68, 77, 'Jump against the wall, press W again to kick up. Repeat to climb', 'Jump against the wall, tap ▲ again to kick up. Repeat to climb'], [78, 86, 'S to drop fast', '▼ to drop fast']];
 function hint() { const c = S.x / T, h = lv === 0 && HINTS.find(q => c >= q[0] && c < q[1] + 1), s = h ? h[document.body.classList.contains('touch') ? 3 : 2] : ''; if ($('hint').textContent !== s) $('hint').textContent = s; }
 const doze = () => { release(); if (mode === 'play') setMode('pause'); };
 addEventListener('blur', doze); document.addEventListener('visibilitychange', () => document.hidden && doze());

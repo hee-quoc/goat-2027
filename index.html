@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8">
-<title>Thỏ Vọt</title>
-<meta name="claude:search" content="Game platformer pixel: chú thỏ màu bơ quàng khăn đỏ, chạy bằng WASD, phím mũi tên hoặc nút cảm ứng, nhảy, bám vách rồi bật ngược. Gồm 5 màn, nhặt cà rốt và chìa khóa, né gai, nhím ngủ và bọ cánh cứng. A platformer with wall jumps, pixel art, bunny and carrots.">
+<html lang="en"><head><meta charset="utf-8">
+<title>Goat</title>
+<meta name="claude:search" content="A pixel-art platformer starring a little white goat in a red scarf. Run and jump with WASD, arrow keys or touch buttons, kick off walls to climb, collect carrots and keys, dodge spikes, sleepy hedgehogs and beetles across 5 levels. Also known as a goat game or wall-jump platformer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -43,8 +43,8 @@ h2{font-weight:400;font-size:52px;line-height:1}
 @media(max-height:520px){#menu{padding:10px 16px}h1{font-size:64px}.sheet{gap:10px;padding:10px 14px 14px}.sheet p{font-size:19px}#levels button{min-height:46px;font-size:26px}#levels small{display:inline;margin-left:4px}}
 </style></head>
 <body>
-<canvas id="view" aria-label="Màn chơi"></canvas>
-<div class="hud" id="top" hidden><button id="bPause" aria-label="Tạm dừng">II</button></div>
+<canvas id="view" aria-label="Game level"></canvas>
+<div class="hud" id="top" hidden><button id="bPause" aria-label="Pause">II</button></div>
 <div class="hud" id="lvname" hidden></div>
 <div class="hud" id="keys" hidden><canvas></canvas><span></span></div>
 <div class="hud" id="carrots" hidden><canvas></canvas><span></span></div>
@@ -53,16 +53,16 @@ h2{font-weight:400;font-size:52px;line-height:1}
 <div id="pads" hidden><i class="pad" data-k="l">◀</i><i class="pad" data-k="r">▶</i><span></span><i class="pad" data-k="d">▼</i><i class="pad jump" data-k="u">▲</i></div>
 
 <section class="panel" id="menu">
-  <h1>Thỏ Vọt</h1>
+  <h1>Goat</h1>
   <div class="sheet">
-    <div class="row"><button class="main" id="bPlay">Chơi</button><button id="bSound">Tiếng: bật</button><button id="bFull">Toàn màn hình</button></div>
-    <p>A D chạy, W nhảy, S rơi nhanh. Trên điện thoại có nút trên màn hình. Áp vào vách trên không thì bấm nhảy để bật lên.</p>
+    <div class="row"><button class="main" id="bPlay">Play</button><button id="bSound">Sound: on</button><button id="bFull">Full screen</button></div>
+    <p>A D to run, W to jump, S to drop fast. On a phone, use the on-screen buttons. Jump against a wall, then jump again to kick off it.</p>
     <div id="levels"></div>
     <div class="row" id="scarf"></div>
   </div>
 </section>
-<section class="panel" id="pause" hidden><h2>Tạm dừng</h2><div class="row"><button class="main" id="bResume">Tiếp tục</button><button id="bRetry">Chơi lại màn</button><button id="bMenu">Về menu</button></div></section>
-<section class="panel" id="win" hidden><h2 id="wTitle"></h2><div class="sheet" style="max-width:420px"><div class="row" id="wKeys"></div><p id="wStats"></p><div class="row"><button class="main" id="bNext">Màn tiếp</button><button id="bAgain">Chơi lại</button><button id="bMenu2">Menu</button></div></div></section>
+<section class="panel" id="pause" hidden><h2>Paused</h2><div class="row"><button class="main" id="bResume">Resume</button><button id="bRetry">Restart level</button><button id="bMenu">Menu</button></div></section>
+<section class="panel" id="win" hidden><h2 id="wTitle"></h2><div class="sheet" style="max-width:420px"><div class="row" id="wKeys"></div><p id="wStats"></p><div class="row"><button class="main" id="bNext">Next level</button><button id="bAgain">Play again</button><button id="bMenu2">Menu</button></div></div></section>
 
 <script src="sim.js"></script>
 <script src="levels.js"></script>
