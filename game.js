@@ -1,34 +1,36 @@
 {
 const $ = id => document.getElementById(id), view = $('view'), scr = view.getContext('2d');
 const SCARVES = [['#ff5a5f', '#b5304a', 0], ['#ffc94a', '#d8912a', 3], ['#5ad1e0', '#2f8fb0', 6], ['#b48cf2', '#7450b8', 9], ['#7ee07a', '#2a8a62', 12], ['#ffffff', '#c7c9e6', 15]];
-let save = { un: 1, best: {}, scarf: 0, sound: true };
+let save = { un: 1, best: {}, scarf: 0, sound: true, food: {} };
 try { save = Object.assign(save, JSON.parse(localStorage.getItem('tho-vot') || '{}')); } catch (e) {}
 const store = () => { try { localStorage.setItem('tho-vot', JSON.stringify(save)); } catch (e) {} };
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const [low, g] = mk(320, 180);
+const [low, g] = mk(320, 180), [back, bg] = mk(640, 360);
 let VW = 320, VH = 180, SC = 4;
 function resize() {
   const d = devicePixelRatio || 1, W = innerWidth * d, H = innerHeight * d;
-  SC = Math.max(1, Math.floor(Math.min(Math.max(W, H) / 290, Math.min(W, H) / 168)));
-  VW = Math.ceil(W / SC); VH = Math.ceil(H / SC); low.width = VW; low.height = VH; view.width = W; view.height = H; scr.imageSmoothingEnabled = g.imageSmoothingEnabled = false;
+  const fit = Math.min(Math.max(W, H) / 290, Math.min(W, H) / 168), even = Math.floor(fit / 2) * 2; SC = Math.max(2, fit - even > 1.4 ? even + 2 : even); // always even, so the fine canvas lands on whole pixels
+  VW = Math.ceil(W / SC); VH = Math.ceil(H / SC); low.width = VW; low.height = VH; back.width = VW * 2; back.height = VH * 2; view.width = W; view.height = H; scr.imageSmoothingEnabled = g.imageSmoothingEnabled = false;
 }
 addEventListener('resize', resize); resize();
 
-let L, S, lv = 0, img, mode = 'menu', keys = { l: 0, r: 0, u: 0, d: 0 }, taps = new Map(), seq = 0, held = false, got, cp, deaths, frames, combo, cam = { x: 0, y: 0 }, parts = [], shake = 0, stop = 0, wipe = 0, deadT = 0, sq = 0, scarf = [], pops = {};
-const anim = { t: 0 };
+let earthPat = null, toastT = 0, L, S, lv = 0, img, mode = 'menu', keys = { l: 0, r: 0, u: 0, d: 0 }, taps = new Map(), seq = 0, held = false, keyArt = [], thread = null, got, cp, deaths, frames, combo, cam = { x: 0, y: 0 }, parts = [], shake = 0, stop = 0, wipe = 0, deadT = 0, sq = 0, scarf = [], pops = {};
+const anim = { t: 0 }, heroes = []; // one sprite set per scarf colour, drawn on first use
 
-function load(n) {
-  lv = n; L = buildLevel(LEVELS[n]); img = renderLevel(L, n + 1); S = newState(L); got = new Set(); cp = null; deaths = 0; frames = 0; combo = 0; parts = []; deadT = 0; wipe = 0; pops = {};
+function load(n, done) {
+  lv = n; L = buildLevel(LEVELS[n]); Backdrop.load(n, done); keyArt = PALETTES[n].map(keyIcon);
+  let nk = 0, nf = 0; for (const it of L.items) { if (it.k === 'key') it.n = nk++; else it.f = MENU[n][nf++ % MENU[n].length]; it.img = it.k === 'key' ? keyArt[it.n] : FOOD[it.f].img; } img = renderLevel(L, n + 1); S = newState(L); got = new Set(); cp = null; deaths = 0; frames = 0; combo = 0; parts = []; deadT = 0; wipe = 0; pops = {};
   scarf = Array.from({ length: 7 }, () => ({ x: S.x, y: S.y + 7 })); snapCam(); hud();
 }
 const aim = () => ({ x: S.x + 5 - VW / 2 + S.dir * VW * .1, y: S.y - VH * .52 });
 const clampCam = c => { const w = L.w * T, h = L.h * T; c.x = w < VW ? (w - VW) / 2 : Math.max(-8, Math.min(w - VW + 8, c.x)); c.y = h < VH ? (h - VH) / 2 : Math.min(h - VH, c.y); return c; };
 const snapCam = () => { cam = clampCam(aim()); };
+const canvasOf = a => { const c = document.createElement('canvas'); c.width = a.width; c.height = a.height; c.getContext('2d').drawImage(a, 0, 0); return c; };
 function hud() {
   const k = L.items.filter((i, n) => i.k === 'key' && got.has(n)).length, c = got.size - k;
-  $('keys').lastElementChild.textContent = k + '/3'; $('carrots').lastElementChild.textContent = '×' + c; $('lvname').textContent = (lv + 1) + '. ' + L.name; return [k, c];
+  $('keys').replaceChildren(...keyArt.map((a, i) => { const c = canvasOf(a); c.style.opacity = L.items.some((it, n) => it.n === i && got.has(n)) ? 1 : .45; return c; })); $('carrots').lastElementChild.textContent = '×' + c; $('lvname').textContent = (lv + 1) + '. ' + L.name; return [k, c];
 }
-for (const [id, i] of [['keys', 'key'], ['carrots', 'carrot']]) { const c = $(id).firstElementChild; c.width = ICON[i].width; c.height = ICON[i].height; c.getContext('2d').drawImage(ICON[i], 0, 0); }
+$('carrots').firstElementChild.replaceWith(canvasOf(FOOD[0].img));
 
 // particles
 const puff = (x, y, n, sp = 1, up = .4) => { for (let i = 0; i < n; i++) parts.push({ k: 'puff', x: x + (Math.random() - .5) * 8, y: y - Math.random() * 3, vx: (Math.random() - .5) * sp, vy: -Math.random() * up, r: 2 + Math.random() * 3, t: 0, m: 16 + Math.random() * 12 }); };
@@ -44,7 +46,7 @@ function onEv(k, a) {
   if (k === 'stomp') { flash(a.x + 6, a.y + 4); bits(a.x + 6, a.y + 5, [PAL.c, PAL.C, C.line]); stop = 4; }
 }
 function tick() {
-  anim.t++;
+  anim.t++; if (mode !== 'pause' && !stop) Backdrop.tick(); if (toastT && !--toastT) $('toast').textContent = '';
   if (mode === 'menu') { cam.x += .35; if (cam.x > L.w * T - VW) cam.x = 0; }
   else if (mode === 'play') {
     if (stop) { stop--; return; }
@@ -53,7 +55,7 @@ function tick() {
       frames++; step(L, S, input(), onEv); hint();
       if (S.ground && Math.abs(S.vx) > 1 && S.t % 4 === 0) parts.push({ k: 'puff', x: S.x + 5 - S.dir * 7, y: S.y + 12, vx: -S.dir * .2, vy: -.15, r: 1.5 + Math.random() * 2.2, t: 0, m: 18 });
       if (S.wall && S.vy > 0 && S.t % 4 === 0) parts.push({ k: 'puff', x: S.x + 5 + S.dir * 5, y: S.y + 2, vx: 0, vy: -.3, r: 2, t: 0, m: 14 });
-      L.items.forEach((it, i) => { if (!got.has(i) && touches(S, it, 7)) { got.add(i); if (it.k === 'key') { Sound.play('key'); flash(it.x, it.y); ring(it.x, it.y, PAL.y, 24); bits(it.x, it.y, [PAL.y, PAL.w, PAL.Y]); stop = 5; } else { Sound.play('c', combo++); ring(it.x, it.y, '#fff'); } hud(); } });
+      L.items.forEach((it, i) => { if (!got.has(i) && touches(S, it, 7)) { got.add(i); if (it.k === 'key') { Sound.play('key'); const p = PALETTES[lv][it.n]; flash(it.x, it.y); ring(it.x, it.y, p[2], 24); bits(it.x, it.y, p, 18); stop = 5; Backdrop.start(it.n); if (still) Backdrop.w[it.n] = 1e5; thread = { x: it.x, y: it.y, t: 0 }; Sound.play('weave', it.n); } else { Sound.play('c', combo++); ring(it.x, it.y, '#fff'); bits(it.x, it.y, [PAL.g, PAL.l, PAL.G], 5, 1.4); if (!save.food[it.f]) { save.food[it.f] = 1; store(); $('toast').textContent = 'New: ' + FOOD[it.f].name; toastT = 130; } } hud(); } });
       L.flags.forEach(f => { if (cp !== f && !f.on && Math.abs(S.x - f.x) < 14 && S.y < f.y && S.y > f.y - 40) { f.on = true; cp = f; Sound.play('flag'); bits(f.x + 8, f.y - 34, [PAL.r, PAL.y, PAL.w, PAL.c], 16); } });
       if (S.dead) { deadT = 1; deaths++; shake = still ? 0 : 7; Sound.play('dead'); flash(S.x + 5, S.y + 6); bits(S.x + 5, S.y + 6, [PAL.e, PAL.h, SCARVES[save.scarf][0]], 18, 3); }
       else if (S.win) finish();
@@ -63,7 +65,7 @@ function tick() {
   sq *= .82; if (shake) shake--; for (const k in pops) if (pops[k]) pops[k]--;
   parts = parts.filter(p => { p.t++; if (p.vx !== undefined) { p.x += p.vx; p.y += p.vy; if (p.k === 'bit') p.vy += .14; } return p.t < p.m; });
   // scarf trails behind with inertia
-  scarf[0].x = S.x + 5 - S.dir * 2; scarf[0].y = S.y + 7;
+  scarf[0].x = S.x + 5 - S.dir * 7; scarf[0].y = S.y + 4;
   for (let i = 1; i < scarf.length; i++) { const p = scarf[i], q = scarf[i - 1]; p.y += .35 + Math.sin(anim.t * .3 - i) * .35; p.x -= S.dir * .3; const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1; if (d > 2.3) { p.x = q.x + dx / d * 2.3; p.y = q.y + dy / d * 2.3; } }
   if (mode !== 'menu' && !deadT) { const a = clampCam(aim()); cam.x += (a.x - cam.x) * .06; cam.y += (a.y - cam.y) * .1; }
 }
@@ -73,8 +75,8 @@ function finish() {
   save.best[lv] = { k: Math.max(b.k, k), c: Math.max(b.c, c), s: Math.min(b.s || 1e9, +s) }; save.un = Math.max(save.un, Math.min(LEVELS.length, lv + 2)); store();
   Sound.play('win'); setMode('win'); const last = lv === LEVELS.length - 1;
   $('wTitle').textContent = last ? 'All 5 levels done!' : 'Home safe!';
-  $('wKeys').replaceChildren(...[0, 1, 2].map(i => { const q = document.createElement('canvas'); q.width = ICON.key.width; q.height = ICON.key.height; q.style.cssText = 'width:80px;opacity:' + (i < k ? 1 : .2); q.getContext('2d').drawImage(ICON.key, 0, 0); return q; }));
-  $('wStats').textContent = `Carrots ${c}/${all} · ${s}s · ${deaths} ${deaths === 1 ? 'fall' : 'falls'}`; $('bNext').hidden = last; ($(last ? 'bAgain' : 'bNext')).focus({ preventScroll: true });
+  $('wKeys').replaceChildren(...[0, 1, 2].map(i => { const q = document.createElement('canvas'); q.width = keyArt[i].width; q.height = keyArt[i].height; q.style.cssText = 'width:80px;opacity:' + (L.items.some((it, n) => it.n === i && got.has(n)) ? 1 : .2); q.getContext('2d').drawImage(keyArt[i], 0, 0); return q; }));
+  $('wStats').textContent = `Forage ${c}/${all} · ${s}s · ${deaths} ${deaths === 1 ? 'fall' : 'falls'}`; $('bNext').hidden = last; ($(last ? 'bAgain' : 'bNext')).focus({ preventScroll: true });
 }
 
 /* ---------- drawing ---------- */
@@ -82,15 +84,15 @@ const at = (s, x, y, flip) => { x = Math.round(x); y = Math.round(y); if (!flip)
 function circle(x, y, r, col) { blob(g, col, x, y, Math.max(0, Math.round(r))); }
 function draw() {
   const sh = shake ? (Math.random() - .5) * shake : 0, cx = Math.round(cam.x + sh), cy = Math.round(cam.y + sh), t = anim.t;
-  const band = VH / 5; g.fillStyle = C.sky[0]; g.fillRect(0, 0, VW, VH); g.fillStyle = C.sky[1]; g.fillRect(0, band * 1.6, VW, VH);
-  for (const n of [0, 1]) { const o = -(((cx * (n ? .3 : .16) + t * (n ? .06 : .03)) % 384) + 384) % 384, y = Math.round(VH * (n ? .52 : .3) - cy * .05 + L.h * .4); for (let x = o; x < VW; x += 384) g.drawImage(CLOUDS[n], x | 0, y); g.fillStyle = n ? C.cloud : C.sky[2]; g.fillRect(0, y + 119, VW, VH); }
-  g.fillStyle = C.earth; // outside the level is ground
-  if (cx < 0) g.fillRect(0, 0, -cx, VH); if (cy < 0) g.fillRect(0, 0, VW, -cy); const rx = L.w * T - cx; if (rx < VW) g.fillRect(rx, 0, VW - rx, VH);
-  if (L.h * T - cy < VH) g.fillRect(0, L.h * T - cy, VW, VH);
-  g.save(); g.translate(-cx, -cy); g.drawImage(img, 0, 0);
+  Backdrop.draw(bg, VW * 2, VH * 2, cx, cy, L.h * T, t); g.clearRect(0, 0, VW, VH);
+  // the level itself is cloth too: drawn on the fine canvas, and the same print carries on outside its edges
+  { const w = L.w * T * 2, h = L.h * T * 2, X = cx * 2, Y = cy * 2; bg.save(); bg.translate(-X, -Y); bg.fillStyle = earthPat ||= bg.createPattern(earthTile, 'repeat');
+    if (X < 0) bg.fillRect(X, Y, -X, VH * 2); if (Y < 0) bg.fillRect(X, Y, VW * 2, -Y); if (X + VW * 2 > w) bg.fillRect(w, Y, X + VW * 2 - w, VH * 2); if (Y + VH * 2 > h) bg.fillRect(X, h, VW * 2, Y + VH * 2 - h);
+    bg.drawImage(img, 0, 0); bg.restore(); }
+  g.save(); g.translate(-cx, -cy);
   const vis = x => x > cx - 40 && x < cx + VW + 40;
   for (const f of L.flags) if (vis(f.x)) { px(g, C.line, f.x + 6, f.y - 40, 5, 40); for (let k = 0; k < 38; k += 4) px(g, k & 4 ? PAL.w : PAL.r, f.x + 7, f.y - 38 + k, 3, 4); circle(f.x + 8, f.y - 41, 4, C.line); circle(f.x + 8, f.y - 41, 3, PAL.y); if (f.on) at(ICON.flag[(t >> 3) & 1], f.x + 10, f.y - 37); }
-  L.items.forEach((it, i) => { if (got.has(i) && mode !== 'menu' || !vis(it.x)) return; const s = ICON[it.k === 'key' ? 'key' : 'carrot'], b = Math.sin(t * .08 + it.x * .05) * 2; at(s, it.x - s.width / 2, it.y - s.height / 2 + b); if (it.k === 'key' && (t + i * 9) % 70 < 14) { const q = 7 - Math.abs((t + i * 9) % 70 - 7), a = it.x + 5, c = it.y - 4 + b; px(g, '#fff', a - q / 2, c, q, 1); px(g, '#fff', a, c - q / 2, 1, q); } });
+  L.items.forEach((it, i) => { if (got.has(i) && mode !== 'menu' || !vis(it.x)) return; const s = it.img, b = Math.sin(t * .08 + it.x * .05) * 2; at(s, it.x - s.width / 2, it.y - s.height / 2 + b); if (it.k === 'key' && (t + i * 9) % 70 < 14) { const q = 7 - Math.abs((t + i * 9) % 70 - 7), a = it.x + 5, c = it.y - 4 + b; px(g, '#fff', a - q / 2, c, q, 1); px(g, '#fff', a, c - q / 2, 1, q); } });
   for (const s of L.slimes) if (vis(s.x)) { const ph = (S.t + (mode === 'menu' ? t : 0) + s.ph) % SLIME.period; let q = ph >= SLIME.calm ? SLEEPER.spiky : ph > SLIME.calm - 26 && ph & 4 ? SLEEPER.warn : SLEEPER.calm[(t >> 4) & 1]; const y = s.y + 9 - q.height; if (pops[s.x]) { const h = q.height - Math.round(pops[s.x] / 3); g.drawImage(q, s.x - 2, s.y + 9 - h, q.width + 2, h); } else at(q, s.x - 1, y); if (ph < SLIME.calm - 40 && ph % 50 < 34) { g.fillStyle = '#fff'; const z = ph % 50 / 5, a = Math.round(s.x + 13 + z / 2), b = Math.round(s.y - 6 - z); g.fillRect(a, b, 4, 1); g.fillRect(a + 2, b + 1, 1, 1); g.fillRect(a + 1, b + 2, 1, 1); g.fillRect(a, b + 3, 4, 1); } }
   L.walkers.forEach((w, i) => { if (S.killed >> i & 1) return; const e = walkerAt(w, mode === 'menu' ? t : S.t); if (vis(e.x)) at(BEETLE[(t >> 3) & 1], e.x - 1, w.y + 2, e.d < 0); });
   // butterflies
@@ -104,22 +106,24 @@ function draw() {
     if (p.k === 'arc') { g.fillStyle = '#fff'; for (let k = -5; k <= 5; k++) { const w = (1 - Math.abs(k) / 6) * 4 * (1 - u); if (w > .5) g.fillRect(Math.round(p.x - p.d * (3 - Math.abs(k) * .5 + u * 5)), Math.round(p.y + k), Math.ceil(w), 1); } }
   }
   g.restore();
+  // a loose thread runs from the eaten key up to the needles
+  if (thread && Backdrop.tip && ++thread.t < 60) { const [X, Y, p] = Backdrop.tip, x0 = thread.x - cx, y0 = thread.y - cy; for (let k = 0; k <= 60; k++) { const u = k / 60; if (u < thread.t / 60 - .35 || u > thread.t / 18) continue; const w = Math.sin(u * 14 - t * .3) * 7 * Math.sin(u * Math.PI); px(g, k % 3 ? p[1] : p[3], x0 + (X - x0) * u + w, y0 + (Y - y0) * u - Math.sin(u * Math.PI) * 18, 2, 2); } } else thread = null;
   // circle wipe on death / respawn
   const R = Math.hypot(VW, VH) * .6; let q = deadT > 16 ? 1 - (deadT - 16) / 17 : wipe ? wipe / 18 : 1;
   if (wipe && ++wipe > 18) wipe = 0;
   if (q < 1) { const X = S.x + 5 - cx, Y = S.y + 6 - cy, r = R * Math.max(0, q); g.fillStyle = C.line; for (let y = 0; y < VH; y++) { const d = y - Y, w = Math.abs(d) < r ? Math.sqrt(r * r - d * d) : 0; if (!w) g.fillRect(0, y, VW, 1); else { g.fillRect(0, y, X - w, 1); g.fillRect(X + w, y, VW, 1); } } }
+  scr.drawImage(back, 0, 0, VW * SC, VH * SC);
   scr.drawImage(low, 0, 0, VW * SC, VH * SC);
 }
 function hero(t) {
-  const [c1, c2] = SCARVES[save.scarf];
+  const [c1, c2] = SCARVES[save.scarf], HERO = heroes[save.scarf] ||= makeHero(c1, c2);
   for (let i = scarf.length - 1; i > 0; i--) { const p = scarf[i]; px(g, C.line, p.x - 2, p.y - 2, 5, i > 5 ? 4 : 5); }
   for (let i = scarf.length - 1; i > 0; i--) { const p = scarf[i]; px(g, i % 3 === 0 ? c2 : c1, p.x - 1, p.y - 1, 3, i > 5 ? 2 : 3); }
   const idle = S.ground && Math.abs(S.vx) < .3; let s = idle ? (t % 130 < 7 ? HERO.blink : HERO.idle) : HERO.run[(S.t / 4 | 0) % 4]; if (!S.ground) s = S.wall ? HERO.slide : S.vy < 0 ? HERO.up : HERO.fall;
   const duck = idle && input().down ? .28 : 0;
   const w = Math.round(s.width * (1 + sq * .22)), h = Math.round(s.height * (1 - sq * .2 - duck)), X = Math.round(S.x + 5), Y = Math.round(S.y + PH + 2);
   g.save(); g.translate(X, Y); if (S.dir < 0) g.scale(-1, 1); g.drawImage(s, -(w >> 1), -h, w, h);
-  px(g, C.line, -4, -10, 11, 4); px(g, c1, -3, -9, 9, 2); px(g, c2, -1, -9, 2, 2);
-  px(g, C.line, 2, -9, 5, 4); px(g, C.line, 3, -5, 3, 2); px(g, PAL.e, 3, -9, 3, 3); px(g, PAL.f, 4, -6, 1, 2); g.restore();
+  g.restore();
 }
 
 /* ---------- controls ---------- */
@@ -134,7 +138,7 @@ function menu() {
   $('levels').replaceChildren(...LEVELS.map((d, i) => { const b = document.createElement('button'), s = document.createElement('small'), ok = i < save.un; b.textContent = i + 1; s.textContent = ok ? (save.best[i]?.k || 0) + '/3' : 'locked'; b.append(s); b.disabled = !ok; b.setAttribute('aria-label', `Level ${i + 1}: ${d.name}`); b.onclick = () => { Sound.init(); go(i); }; return b; }));
   const lab = document.createElement('span'); lab.textContent = `Scarf (${keys}/15 keys)`;
   $('scarf').replaceChildren(lab, ...SCARVES.map(([c, , need], i) => { const b = document.createElement('button'); b.style.background = c; b.disabled = keys < need; b.setAttribute('aria-pressed', save.scarf === i); b.setAttribute('aria-label', `Scarf ${i + 1}, needs ${need} keys`); b.title = `Needs ${need} keys`; b.onclick = () => { save.scarf = i; store(); menu(); }; return b; }));
-  $('bPlay').textContent = save.best[0] ? 'Continue' : 'Play'; $('bSound').textContent = 'Sound: ' + (save.sound ? 'on' : 'off');
+  $('bBook').textContent = `Forage ${Object.keys(save.food).length}/${FOOD.length}`; $('bPlay').textContent = save.best[0] ? 'Continue' : 'Play'; $('bSound').textContent = 'Sound: ' + (save.sound ? 'on' : 'off');
 }
 function input() { const on = k => keys[k] || [...taps.values()].includes(k); const h = [...taps.values()].filter(k => k === 'l' || k === 'r').pop(); /* latest key wins */ return { x: h ? (h === 'r' ? 1 : -1) : Math.sign(keys.r - keys.l), jump: !!on('u') || held, down: !!on('d') }; }
 function release() { held = false; taps.clear(); for (const k in keys) keys[k] = 0; lit(); }
@@ -162,9 +166,11 @@ const HINTS = [[0, 14, 'A D to run, W or Space to jump', '◀ ▶ to run, ▲ to
 function hint() { const c = S.x / T, h = lv === 0 && HINTS.find(q => c >= q[0] && c < q[1] + 1), s = h ? h[document.body.classList.contains('touch') ? 3 : 2] : ''; if ($('hint').textContent !== s) $('hint').textContent = s; }
 const doze = () => { release(); if (mode === 'play') setMode('pause'); };
 addEventListener('blur', doze); document.addEventListener('visibilitychange', () => document.hidden && doze());
-const home = () => { load(0); cam.x = 0; setMode('menu'); };
+const home = () => { load(0, true); cam.x = 0; setMode('menu'); };
 $('bPlay').onclick = () => { Sound.init(); let n = LEVELS.findIndex((_, i) => !save.best[i]); go(n < 0 ? 0 : n); };
 $('bSound').onclick = () => { save.sound = !save.sound; Sound.init(); Sound.on = save.sound; store(); menu(); };
+$('bBook').onclick = () => { $('foods').replaceChildren(...FOOD.map((f, i) => { const d = document.createElement('div'), n = document.createElement('span'), ok = save.food[i]; d.append(canvasOf(f.img), n); n.textContent = ok ? f.name : '?'; d.className = ok ? '' : 'off'; return d; })); $('menu').hidden = true; $('book').hidden = false; };
+$('bBack').onclick = () => { $('book').hidden = true; $('menu').hidden = false; };
 $('bFull').onclick = () => { try { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => {}); } catch (e) {} };
 $('bPause').onclick = () => { if (mode === 'play') setMode('pause'); }; $('bResume').onclick = () => { setMode('play'); document.activeElement.blur(); };
 $('bRetry').onclick = $('bAgain').onclick = () => go(lv); $('bNext').onclick = () => go(lv + 1); $('bMenu').onclick = $('bMenu2').onclick = home;

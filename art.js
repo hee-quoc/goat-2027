@@ -17,35 +17,45 @@ function spr(rows, line = true) {
   return line ? outline(c) : c;
 }
 const px = (x, col, a, b, w = 1, h = 1) => { x.fillStyle = col; x.fillRect(a | 0, b | 0, w | 0, h | 0); };
-function blob(x, col, cx, cy, rx, ry = rx) { x.fillStyle = col; for (let j = -ry; j <= ry; j++) { const w = Math.round(rx * Math.sqrt(1 - (j / (ry + .5)) ** 2)); x.fillRect(Math.round(cx - w), Math.round(cy + j), w * 2 + 1, 1); } }
+function blob(x, col, cx, cy, rx, ry = rx) { // x.fine: half-pixel steps, for smoother scenery
+  const q = x.fine ? .5 : 1, R = v => Math.round(v / q) * q; x.fillStyle = col;
+  for (let j = -ry; j <= ry + 1 - q; j += q) { const w = R(rx * Math.sqrt(Math.max(0, 1 - (j / (ry + .5)) ** 2))); x.fillRect(R(cx - w), R(cy + j), w * 2 + 1, q); }
+}
 
-/* The goat, facing right. Pose = horns + ears + body + legs. The beard is drawn in game.js, over the scarf. */
-function goat(ear, legs, eye = 1, dy = 0) {
+/* The goat, facing right. Pose = horns + ears + body + legs. c1, c2 = scarf colour and its shade. */
+function drawGoat(c1, c2, ear, legs, eye = 1, dy = 0) {
   const [c, x] = mk(18, 22), p = (k, a, b, w, h) => px(x, PAL[k], a, b + dy, w, h); x.translate(0, 3);
   for (const [a, b] of legs) { px(x, PAL.f, a, b, 2, 18 - b); px(x, PAL.B, a, 18, 2, 1); }
   // tail and body
-  p('e', 1, 8, 2, 3); p('e', 0, 7, 2, 2);
+  p('e', 1, 11, 2, 2); p('e', 0, 12, 1, 2);
   p('e', 3, 9, 9, 7); p('e', 2, 10, 11, 5); p('f', 3, 15, 9, 1);
   // horns sweep back
   p('b', 8, 2, 2, 2); p('b', 6, 1, 3, 2); p('b', 4, 1, 3, 1); p('b', 3, 2, 1, 1);
   p('h', 11, 2, 3, 2); p('h', 10, 0, 3, 2); p('h', 8, -1, 4, 2); p('h', 6, -2, 4, 2); p('h', 5, -1, 1, 2); p('b', 11, 1, 1, 1); p('b', 9, 0, 1, 1); p('b', 7, -1, 1, 1);
+  // scarf: an even band hugging the head from nape to chin. Drawn before the head, so the head sits inside it
+  const q = (col, a, b, w, h = 1) => px(x, col, a, b + dy, w, h);
+  q(C.line, 4, 7, 2, 4); q(C.line, 5, 10, 2, 3); q(C.line, 6, 12, 2, 2); q(C.line, 8, 14, 6); q(C.line, 1, 10, 4); q(C.line, 14, 12, 1, 2);
+  q(c1, 5, 7, 3, 3); q(c1, 6, 10, 8, 2); q(c1, 7, 12, 7); q(c2, 8, 13, 6); q(c2, 7, 12, 1); q(c2, 6, 11, 1);
+  q(c1, 1, 8, 4); q(c2, 1, 9, 4);
   // head and muzzle
   p('e', 8, 4, 7, 7); p('e', 7, 5, 9, 5); p('f', 12, 9, 4, 2); p('q', 14, 8, 2, 1); p('M', 13, 10, 2, 1);
   if (eye) { p('k', 10, 6, 1, 2); p('k', 14, 6, 1, 2); } else { p('k', 9, 7, 2, 1); p('k', 13, 7, 2, 1); }
   // ear
+  // beard hangs off the chin, in front of the scarf
+  p('e', 14, 11, 2, 1); p('e', 15, 12, 1, 1); p('f', 15, 13, 1, 1);
   if (ear === 'down') { p('f', 5, 5, 3, 2); p('f', 4, 6, 3, 3); p('p', 5, 7, 1, 2); }
   if (ear === 'back') { p('f', 3, 5, 5, 2); p('p', 4, 6, 3, 1); }
   if (ear === 'up') { p('f', 3, 3, 3, 2); p('f', 4, 4, 4, 2); p('p', 4, 4, 2, 1); }
   return outline(c);
 }
-const HERO = {
+const makeHero = (c1, c2) => { const goat = (...a) => drawGoat(c1, c2, ...a); return {
   run: [goat('back', [[2, 16], [5, 16], [10, 16], [13, 15]], 1, 0), goat('down', [[4, 16], [6, 16], [9, 16], [11, 16]], 1, -1), goat('back', [[5, 16], [7, 15], [8, 16], [10, 16]], 1, -1), goat('down', [[3, 16], [6, 16], [9, 16], [12, 16]], 1, 0)],
   up: goat('down', [[1, 15], [4, 16], [10, 14], [13, 14]]), fall: goat('up', [[3, 16], [5, 16], [10, 16], [13, 15]]), slide: goat('up', [[4, 16], [6, 16], [11, 14], [13, 13]]),
   idle: goat('down', [[3, 16], [6, 16], [9, 16], [11, 16]]), blink: goat('back', [[3, 16], [6, 16], [9, 16], [11, 16]], 0)
-};
+}; };
+const KEY_ROWS = ['.yyyy.........', 'yYyyYy........', 'yy..yyyyyyyyyy', 'yy..yyYYYyYYyY', 'yYyyYy...yy.yy', '.YYYY....YY.YY'];
+function keyIcon([dark, mid, light]) { const { y, Y } = PAL; PAL.y = light; PAL.Y = mid; const k = outline(spr(KEY_ROWS), '#fff4dc'); PAL.y = y; PAL.Y = Y; return k; }
 const ICON = {
-  carrot: spr(['......gg.', '....g.gg.', '....gggGg', '...ooGGg.', '..oOoo...', '.oooOo...', '.oOoo....', 'oooo.....', 'Oo.......']),
-  key: spr(['.yyyy.........', 'yYyyYy........', 'yy..yyyyyyyyyy', 'yy..yyYYYyYYyY', 'yYyyYy...yy.yy', '.YYYY....YY.YY']),
   flag: [0, 1].map(n => spr(n ? ['rr........', 'rrrrr.....', 'rrrrrrr...', 'rrrrrrrrr.', 'RRrrrrr...', '..RRr.....'] : ['r.........', 'rrrr......', 'rrrrrrrr..', 'rrrrrrrrr.', 'rrrrrr....', 'RRr.......']))
 };
 const SLEEPER = { // sleepy hedgehog: soft = bouncy, spiky = deadly
@@ -82,15 +92,16 @@ const DECO = {
 };
 
 function renderLevel(L, seed) {
-  const [cv, x] = mk(L.w * T, L.h * T), r = rng(seed * 7919 + 13), s = (i, j) => cell(L, i, j) === 1, busy = new Set();
-  const [fg, f] = mk(L.w * T, L.h * T);
+  const [cv, x] = mk(L.w * T * 2, L.h * T * 2), r = rng(seed * 7919 + 13), s = (i, j) => cell(L, i, j) === 1, busy = new Set();
+  const [fg, f] = mk(L.w * T * 2, L.h * T * 2); // twice the game's pixel density, so the prints stay fine
+  for (const q of [x, f]) { q.scale(2, 2); q.fine = true; }
   for (const q of L.slimes) busy.add((q.x >> 4) + ',' + ((q.y >> 4) + 1));
   const door = L.door; for (let k = -3; k <= 3; k++) busy.add((door.x >> 4) + k + ',' + (door.y >> 4));
   const clear = (i, j) => { let n = 0; while (n < 12 && !s(i, j - 1 - n) && j - 1 - n >= 0) n++; return n; };
   // background walls
   for (let j = 2; j < L.h; j++) for (let i = 1, run = 0; i < L.w; i++) {
     run = s(i, j) && !s(i, j - 1) ? run + 1 : 0;
-    if (run === 5 && r() < .55) { let e = i; while (e < L.w && s(e, j) && !s(e, j - 1)) e++; const w = Math.min(e - i + 4, 4 + r() * 5 | 0) * T, h = Math.min(clear(i - 2, j), 3 + r() * 5 | 0) * T - 6, X = (i - 4) * T + 2, Y = j * T; px(x, C.panel2, X, Y - h, w, h); px(x, C.panel, X + 2, Y - h + 2, w - 2, h); px(x, '#43528a', X + 6, Y - h + 7, w - 12, 2); run = -4; }
+    if (run === 5 && r() < .3) { let e = i; while (e < L.w && s(e, j) && !s(e, j - 1)) e++; const w = Math.min(e - i + 4, 4 + r() * 5 | 0) * T, h = Math.min(clear(i - 2, j), 2 + r() * 2.5 | 0) * T - 6, X = (i - 4) * T + 2, Y = j * T; px(x, C.panel2, X, Y - h, w, h); px(x, C.panel, X + 2, Y - h + 2, w - 2, h); px(x, '#43528a', X + 6, Y - h + 7, w - 12, 2); run = -4; }
   }
   // plants
   let last = -9;
@@ -127,10 +138,5 @@ function renderLevel(L, seed) {
   const X = door.x + 8, Y = door.y;
   blob(x, C.line, X, Y - 14, 21, 20); blob(x, '#7a4d3a', X, Y - 14, 20, 19); blob(x, '#a56a48', X, Y - 15, 17, 16); blob(x, C.line, X, Y - 12, 13, 13); blob(x, '#ffd98a', X, Y - 11, 11, 12); blob(x, '#fff1c4', X, Y - 6, 7, 7);
   for (let k = -18; k <= 18; k += 4) px(x, C.g2, X + k, Y - 33 + Math.abs(k) * .55, 4, 4 + (k & 4));
-  x.fillStyle = C.earth; x.drawImage(fg, 0, 0); return cv;
+  dye(cv, x, PRINTS.decor); dye(fg, f, PRINTS.ground); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(fg, 0, 0); return cv;
 }
-const CLOUDS = [0, 1].map(n => { // tiling cloud strip
-  const W = 384, [c, x] = mk(W, 120), r = rng(n + 5);
-  for (const [col, d] of [[n ? C.cloud2 : C.cloud, 0], [n ? C.cloud : C.sky[2], 4]]) { const q = rng(n + 9); for (let i = 0; i < 26; i++) { const a = i * W / 26, b = 34 + Math.sin(i / 26 * Math.PI * 4 + n * 2) * 16 + q() * 14, R = 13 + q() * 13 | 0; for (const o of [-W, 0, W]) blob(x, col, a + o, b + d + n * 8, R, R); px(x, col, a - 1, b + d + n * 8, 18, 120); } }
-  return c;
-});
