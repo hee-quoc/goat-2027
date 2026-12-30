@@ -4,7 +4,7 @@ A pixel platformer about a small goat in a scarf, played across a year of twelve
 
 ![The twelve months, January to December](months.png)
 
-**Play online:** https://claude.ai/artifact/3PEiWmijV99ptXNbNePDWw
+**Play online:** https://goat-2027.vercel.app/
 
 ## Run it locally
 
