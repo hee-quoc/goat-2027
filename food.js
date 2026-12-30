@@ -19,5 +19,12 @@ const FOOD = [
   ['Bermuda grass', ['..n.....n..', '..n.n.n.n..', 'l.g.g.g.g.l', '.gg.gg.gg.g', '..ggggggGg.', 'bbbgbbbgbbb', '..t...t..t.']],
   ['Salt lick', ['...wwww..', '.wwpppqW.', 'wpppwpqqW', 'wpwpppqqW', 'wppppwqqW', '.wpppqqq.', '..qqqqq..']],
   ['Spring water', ['....w....', '....c....', '...ccc...', '..ccccC..', '..wcccC..', '.cwccccC.', '.cwccccC.', '..ccccC..', '...CCC...']]
-].map(([name, rows]) => ({ name, img: outline(spr(rows), '#fff4dc') })); // cream edge, like a sewn-on patch, keeps greens readable on trees
-const MENU = [[12, 7, 13, 0, 14, 15, 17], [4, 2, 10, 1, 3, 14, 16], [5, 0, 11, 6, 8, 12, 17], [9, 11, 8, 6, 10, 15, 16, 17], [3, 2, 5, 7, 13, 4, 16, 17]]; // what grows on each level
+].map(([name, rows], i) => ({ name, boost: i < 7 ? 'high' : i < 12 ? 'shield' : i < 16 ? 'fast' : 'air', img: outline(spr(rows), '#fff4dc') })); // cream edge, like a sewn-on patch, keeps greens readable on trees
+const MENU = [[12, 7, 13, 0, 14, 15, 17], [7, 3, 12, 10, 13, 0, 16], [14, 13, 4, 2, 7, 17, 9], [4, 2, 10, 1, 3, 14, 16], [8, 3, 15, 9, 1, 4, 17], [17, 3, 14, 10, 16, 2, 8], [5, 0, 11, 6, 8, 12, 17], [12, 6, 13, 11, 5, 15, 16], [11, 0, 7, 14, 17, 8, 5], [9, 11, 8, 6, 10, 15, 16, 17], [6, 9, 15, 5, 16, 10, 1], [3, 2, 5, 7, 13, 4, 16, 17]]; // what grows each month
+// Each kind of food gives its own boost
+const BOOSTS = {
+  fast: { kind: 'Grasses', name: 'Sprint', does: 'run faster', col: '#d3e35c' },
+  high: { kind: 'Leaves and bark', name: 'Spring', does: 'jump higher', col: '#7ee07a' },
+  shield: { kind: 'Herbs', name: 'Shield', does: 'survive one hit', col: '#ff9db3' },
+  air: { kind: 'Salt and water', name: 'Air hop', does: 'jump again in mid-air', col: '#7fe3e8' }
+};

@@ -39,6 +39,38 @@ const PRINTS = {
     '#7a4d3a': cloth(6, 6, (x, y) => (x + y) % 6 < 2 ? '#93614a' : '#7a4d3a'), '#a56a48': cloth(12, 6, (x, y) => scallop(x, y, 6).d > 4.7 ? '#c08a5f' : '#a56a48')
   }
 };
+// Seasons: greens are re-inked along a four-step ramp, dark to light
+const GREENS = { // which flat colours belong to which plant
+  tree: ['#256f5a', '#3fae68', '#6fd57a'], bush: ['#256f5b', '#4fbf67', '#84dd7e'], pine: ['#1f6457', '#2a8a62', '#38a56a', '#62cc78'], grass: [C.g1, C.g2, C.g3, '#d4f7a0']
+};
+const RAMPS = {
+  spring: { tree: ['#a8436f', '#e87aa2', '#ffabc4', '#fff0f3'] },
+  summer: {},
+  autumn: { tree: ['#8c3226', '#dc6230', '#f7993c', '#ffe08a'], bush: ['#8a4a22', '#c9752e', '#eda94a', '#ffe59a'], pine: ['#5b4a2a', '#8a6d33', '#b8923f', '#e6c869'], grass: ['#7c5a28', '#c08f34', '#e6bf55', '#fbe89a'] },
+  winter: { tree: ['#56779f', '#a3c1de', '#dbe9f6', '#ffffff'], bush: ['#6d8db5', '#b4cee6', '#e2eef9', '#ffffff'], pine: ['#1f5560', '#35808a', '#9cc9d6', '#ffffff'], grass: ['#7596c0', '#bcd4ec', '#e8f2fc', '#ffffff'] }
+};
+// What sets a month apart from the rest of its season
+const THEMES = {
+  2: { weather: 'apricot', ramps: { tree: ['#a8701c', '#e8a92c', '#ffd44f', '#fff6c0'] } }, // Tet, yellow apricot blossom
+  3: { ramps: { tree: ['#6d5ba6', '#ab95e0', '#d4c5f8', '#ffffff'] } }, // wisteria
+  5: { air: ['#2f86b8', '#62b4cf', '#7fd0c0', .22], ramps: { tree: ['#1f6b52', '#36a06a', '#7fd880', '#f0ffb0'] } }, // fireflies
+  6: { weather: 'rain', air: ['#5f86ab', '#86a9c4', '#b9cbd8', .4] }, // monsoon
+  8: { air: ['#e0a86a', '#f0c890', '#fbe6c0', .55], ramps: { tree: ['#8a5a1c', '#cf922c', '#f2c14e', '#fff0a8'] } }, // golden harvest light
+  9: { weather: 'lantern', moon: true, air: ['#2a2a5e', '#41417f', '#4a4a8c', .72] }, // mid-autumn night
+  11: { weather: 'flurry', air: ['#a9b4c4', '#c9d1dc', '#eceff4', .55], ramps: { tree: ['#5f5f78', '#9a97b0', '#cdc9d8', '#f8f6fb'], grass: ['#66808f', '#9db9c2', '#cfe0e2', '#ffffff'] } } // first frost
+};
+const lumOf = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return r * .3 + g * .59 + b * .11; };
+const unabgr = v => '#' + [v & 255, v >> 8 & 255, v >> 16 & 255].map(q => q.toString(16).padStart(2, '0')).join('');
+function rampInk(ramp, lo, hi) { const at = h => { const t = Math.max(0, Math.min(.999, (lumOf(h) - lo) / (hi - lo))) * 3, i = t | 0, f = t - i, p = q => [1, 3, 5].map(k => parseInt(ramp[q].slice(k, k + 2), 16)), a = p(i), b = p(i + 1); return '#' + a.map((v, k) => Math.round(v + (b[k] - v) * f).toString(16).padStart(2, '0')).join(''); }; return at; }
+function monthPrints(month) {
+  const out = { ground: { ...PRINTS.ground }, decor: { ...PRINTS.decor } };
+  for (const [plant, ramp] of Object.entries({ ...RAMPS[seasonOf(month)], ...THEMES[month]?.ramps })) for (const k of GREENS[plant]) {
+    const set = plant === 'grass' ? out.ground : out.decor, base = set[k] || cloth(1, 1, () => k), ink = rampInk(ramp, plant === 'grass' ? 112 : 78, plant === 'grass' ? 222 : 205), memo = {};
+    set[k] = { ...base, px: base.px.map(v => memo[v] ??= abgr(ink(unabgr(v)))) };
+  }
+  return out;
+}
+const PRINT_SETS = {};
 function dye(c, x, prints) { // swap flat colours for prints, aligned to the level so neighbouring pieces match
   const im = x.getImageData(0, 0, c.width, c.height), D = new Uint32Array(im.data.buffer), W = c.width, map = new Map(Object.entries(prints).map(([k, v]) => [abgr(k), v]));
   let lastK = 0, last; for (let i = 0; i < D.length; i++) { const k = D[i]; if (!k) continue; if (k !== lastK) { lastK = k; last = map.get(k); } if (last) D[i] = last.px[((i / W | 0) % last.h) * last.w + i % W % last.w]; }

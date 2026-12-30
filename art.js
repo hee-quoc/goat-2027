@@ -83,7 +83,7 @@ const DECO = {
     const n = Math.min(h - 1, 3 + r() * 2 | 0); px(x, C.line, a - 3, y - 8, 6, 8); px(x, PAL.b, a - 2, y - 8, 4, 8);
     for (let k = 0; k < n; k++) { const b = y - 7 - k * 11, w = 15 - k * 3; for (let j = 0; j < 15; j++) { const q = Math.max(1, w * (1 - j / 16)) | 0; px(x, '#1f6457', a - q - 1, b - j, q * 2 + 2, 1); px(x, j < 3 ? '#2a8a62' : '#38a56a', a - q, b - j, q * 2, 1); px(x, '#62cc78', a - q, b - j, Math.max(1, q * .6), j < 3 ? 0 : 1); } }
   },
-  bush(x, a, y, r) { const L = [[0, -8, 14, 10], [-13, -5, 9, 7], [14, -4, 9, 6]]; for (const [i, j, p, q] of L) blob(x, '#256f5a', a + i, y + j, p + 1, q + 1); for (const [i, j, p, q] of L) blob(x, '#4fbf67', a + i, y + j, p, q); for (const [i, j, p, q] of L) blob(x, '#84dd7e', a + i - 3, y + j - 2, p * .5 | 0, q * .4 | 0); for (let k = 0; k < 4; k++) px(x, PAL.w, a - 14 + r() * 28, y - 12 + r() * 8, 2, 2); },
+  bush(x, a, y, r) { const L = [[0, -8, 14, 10], [-13, -5, 9, 7], [14, -4, 9, 6]]; for (const [i, j, p, q] of L) blob(x, '#256f5b', a + i, y + j, p + 1, q + 1); for (const [i, j, p, q] of L) blob(x, '#4fbf67', a + i, y + j, p, q); for (const [i, j, p, q] of L) blob(x, '#84dd7e', a + i - 3, y + j - 2, p * .5 | 0, q * .4 | 0); for (let k = 0; k < 4; k++) px(x, PAL.w, a - 14 + r() * 28, y - 12 + r() * 8, 2, 2); },
   fence(x, a, y, r) { const n = 3 + (r() * 3 | 0); for (let k = 0; k < n; k++) { const X = a + k * 9 - n * 4; px(x, C.line, X - 1, y - 15, 6, 15); px(x, '#d58f6b', X, y - 14, 4, 14); px(x, '#f1b58a', X, y - 14, 2, 13); } for (const j of [-11, -6]) { px(x, C.line, a - n * 4 - 3, y + j - 1, n * 9 + 2, 4); px(x, '#b86f58', a - n * 4 - 2, y + j, n * 9, 2); } },
   shroom(x, a, y, r) { const b = r() < .5, s = 9 + r() * 5 | 0; px(x, C.line, a - 5, y - s - 1, 10, s + 1); px(x, PAL.t, a - 4, y - s, 8, s); px(x, PAL.T, a + 1, y - s, 3, s); blob(x, C.line, a, y - s - 5, 15, 8); blob(x, b ? '#ff7a6b' : '#f7a24a', a, y - s - 5, 14, 7); px(x, C.line, a - 14, y - s + 1, 29, 3); px(x, b ? '#c9475a' : '#cf6f33', a - 13, y - s, 27, 2); for (const [i, j, q] of [[-7, -8, 4], [2, -10, 5], [8, -5, 3], [-2, -4, 2]]) px(x, PAL.w, a + i, y - s + j, q, q - 1); },
   lamp(x, a, y) { px(x, C.line, a - 2, y - 30, 4, 30); px(x, PAL.V, a - 1, y - 30, 2, 30); px(x, C.line, a - 5, y - 40, 11, 12); px(x, PAL.y, a - 4, y - 39, 9, 10); px(x, PAL.w, a - 2, y - 37, 3, 6); px(x, PAL.V, a - 6, y - 42, 13, 3); },
@@ -91,7 +91,8 @@ const DECO = {
   flower(x, a, y, r) { const c = [PAL.r, PAL.y, PAL.w, PAL.p][r() * 4 | 0]; px(x, C.g3, a, y - 7, 1, 7); px(x, c, a - 2, y - 9, 5, 3); px(x, c, a - 1, y - 10, 3, 5); px(x, PAL.O, a, y - 8, 1, 1); }
 };
 
-function renderLevel(L, seed) {
+function renderLevel(L, month) {
+  const seed = month, prints = PRINT_SETS[month] ||= monthPrints(month);
   const [cv, x] = mk(L.w * T * 2, L.h * T * 2), r = rng(seed * 7919 + 13), s = (i, j) => cell(L, i, j) === 1, busy = new Set();
   const [fg, f] = mk(L.w * T * 2, L.h * T * 2); // twice the game's pixel density, so the prints stay fine
   for (const q of [x, f]) { q.scale(2, 2); q.fine = true; }
@@ -138,5 +139,5 @@ function renderLevel(L, seed) {
   const X = door.x + 8, Y = door.y;
   blob(x, C.line, X, Y - 14, 21, 20); blob(x, '#7a4d3a', X, Y - 14, 20, 19); blob(x, '#a56a48', X, Y - 15, 17, 16); blob(x, C.line, X, Y - 12, 13, 13); blob(x, '#ffd98a', X, Y - 11, 11, 12); blob(x, '#fff1c4', X, Y - 6, 7, 7);
   for (let k = -18; k <= 18; k += 4) px(x, C.g2, X + k, Y - 33 + Math.abs(k) * .55, 4, 4 + (k & 4));
-  dye(cv, x, PRINTS.decor); dye(fg, f, PRINTS.ground); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(fg, 0, 0); return cv;
+  dye(cv, x, prints.decor); dye(fg, f, prints.ground); const [out, o] = mk(cv.width, cv.height); o.drawImage(cv, 0, 0); o.drawImage(fg, 0, 0); return out; // a fresh canvas stays on the graphics chip
 }

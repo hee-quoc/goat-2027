@@ -1,6 +1,8 @@
 // Pure physics, no drawing. Fixed 60 steps per second.
 const T = 16, PW = 10, PH = 13;
 const P = { run: 1.75, acc: .24, stop: .3, air: .34, turn: .6, kick: 1.7, lock: 6, dive: 6.5, g: .25, jump: -5.1, wall: -4.7, bounce: -5.3, fall: 4.6, slide: 1, coyote: 6, buffer: 10 };
+// boosts from food: how long they last (steps) and what they change
+const BOOST = { fast: 270, high: 330, air: 420, run: 1.28, jump: 1.15, wall: 1.07, hop: -4.5 };
 const SLIME = { period: 200, calm: 115 };
 
 function buildLevel(d) {
@@ -31,19 +33,21 @@ const hits = (L, x, y) => {
 };
 const slimeSpiky = (s, t) => (t + s.ph) % SLIME.period >= SLIME.calm;
 const walkerAt = (w, t) => { const len = w.b - w.a, p = (t * .5) % (2 * len); return p < len ? { x: w.a + p, d: 1 } : { x: w.a + 2 * len - p, d: -1 }; };
-const newState = L => ({ x: L.start.x, y: L.start.y, vx: 0, vy: 0, lock: 0, dir: 1, ground: true, wall: 0, co: 0, wco: 0, ws: 0, buf: 0, held: false, cut: false, t: 0, dead: 0, killed: 0, win: false });
+const newState = L => ({ x: L.start.x, y: L.start.y, vx: 0, vy: 0, lock: 0, dir: 1, ground: true, wall: 0, co: 0, wco: 0, ws: 0, buf: 0, held: false, cut: false, t: 0, fast: 0, high: 0, air: 0, hop: 0, shield: 0, safe: 0, dead: 0, killed: 0, win: false });
 
 // inp = { x: -1|0|1, jump, down }
 function step(L, S, inp, ev) {
   const held = inp.jump;
-  S.t++;
+  S.t++; for (const k of ['fast', 'high', 'air', 'safe']) if (S[k]) S[k]--;
+  const hurt = () => { if (S.safe) return; if (S.shield) { S.shield = 0; S.safe = 80; S.vy = -4.8; S.cut = false; S.ground = false; ev && ev('saved'); } else S.dead = 1; };
   if (held && !S.held) S.buf = P.buffer; else if (S.buf) S.buf--;
   S.held = held;
   if (S.ground) S.co = P.coyote; else if (S.co) S.co--;
   if (S.wco) S.wco--;
   if (S.buf) {
-    if (S.co) { S.vy = P.jump; S.co = S.buf = S.wco = 0; S.ground = false; S.cut = true; ev && ev('jump'); }
-    else if (S.wco) { S.vy = P.wall; S.dir = -S.ws; S.vx = S.dir * P.kick; S.lock = P.lock; S.buf = S.wco = 0; S.cut = true; ev && ev('walljump'); }
+    if (S.co) { S.vy = P.jump * (S.high ? BOOST.jump : 1); S.co = S.buf = S.wco = 0; S.ground = false; S.cut = true; ev && ev('jump'); }
+    else if (S.wco) { S.vy = P.wall * (S.high ? BOOST.wall : 1); S.dir = -S.ws; S.vx = S.dir * P.kick; S.lock = P.lock; S.buf = S.wco = 0; S.cut = true; ev && ev('walljump'); }
+    else if (S.air && S.hop) { S.vy = BOOST.hop; S.hop = S.buf = 0; S.cut = true; ev && ev('hop'); }
   }
   if (!held && S.cut && S.vy < 0) { S.vy *= .5; S.cut = false; }
   if (S.vy >= 0) S.cut = false;
@@ -52,7 +56,7 @@ function step(L, S, inp, ev) {
   S.wall = 0;
   if (S.lock) S.lock--;
   else {
-    const want = S.ground && inp.down ? 0 : inp.x * P.run, a = !S.ground ? (want * S.vx < 0 ? P.turn : P.air) : want ? P.acc : P.stop;
+    const want = S.ground && inp.down ? 0 : inp.x * P.run * (S.fast ? BOOST.run : 1), a = !S.ground ? (want * S.vx < 0 ? P.turn : P.air) : want ? P.acc : P.stop;
     S.vx += Math.max(-a, Math.min(a, want - S.vx)); if (inp.x) S.dir = inp.x;
   }
   const nx = S.x + S.vx, side = Math.sign(S.vx);
@@ -68,6 +72,7 @@ function step(L, S, inp, ev) {
   }
   // airborne next to a wall is enough to wall jump, no need to hold toward it
   if (!S.ground) for (const d of [S.dir, -S.dir]) if (hits(L, S.x + d * 3, S.y)) { S.ws = d; S.wco = P.coyote; break; }
+  if (S.ground || S.wco) S.hop = 1;
   // vertical
   const ny = S.y + S.vy, was = S.ground, v = S.vy; S.ground = false;
   if (!hits(L, S.x, ny)) S.y = ny;
@@ -76,10 +81,10 @@ function step(L, S, inp, ev) {
   // hazards
   const cx = S.x + PW / 2, x2 = S.x + PW, y2 = S.y + PH;
   for (let j = Math.floor(S.y / T); j <= Math.floor((y2 - .01) / T); j++) for (let i = Math.floor(S.x / T); i <= Math.floor(x2 / T); i++)
-    if (cell(L, i, j) === 2 && y2 > j * T + 9 && x2 > i * T + 2 && S.x < i * T + 14) S.dead = 1;
+    if (cell(L, i, j) === 2 && y2 > j * T + 9 && x2 > i * T + 2 && S.x < i * T + 14) hurt();
   if (S.y > L.h * T + 10) S.dead = 1;
   for (const s of L.slimes) if (x2 > s.x + 1 && S.x < s.x + 13 && y2 > s.y + 1 && S.y < s.y + 8) {
-    if (slimeSpiky(s, S.t)) S.dead = 1;
+    if (slimeSpiky(s, S.t)) hurt();
     else if (S.vy > 0 && !S.ground) { S.y = s.y - PH; S.vy = P.bounce; S.cut = false; ev && ev('bounce', s); }
   }
   L.walkers.forEach((w, i) => {
@@ -87,7 +92,7 @@ function step(L, S, inp, ev) {
     const e = walkerAt(w, S.t);
     if (x2 > e.x + 1 && S.x < e.x + 12 && y2 > w.y + 1 && S.y < w.y + 11) {
       if (S.vy > 0 && y2 < w.y + 9) { S.killed |= 1 << i; S.vy = -4.2; S.cut = false; ev && ev('stomp', { x: e.x, y: w.y }); }
-      else S.dead = 1;
+      else hurt();
     }
   });
   if (L.door && Math.abs(cx - L.door.x - 8) < 7 && y2 > L.door.y - 24 && S.y < L.door.y) S.win = true;

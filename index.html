@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Goat</title>
-<meta name="claude:search" content="A pixel-art platformer starring a little white goat in a red scarf. Run and jump with WASD, arrow keys or touch buttons, kick off walls to climb, eat leaves, herbs and grasses, and find coloured keys that weave the hills and clouds into textile patterns. Dodge spikes, sleepy hedgehogs and beetles across 5 levels. Also known as a goat game or wall-jump platformer.">
+<meta name="claude:search" content="A pixel-art platformer starring a little white goat in a red scarf. Run and jump with WASD, arrow keys or touch buttons, kick off walls to climb, eat leaves, herbs and grasses, and find coloured keys that weave the hills and clouds into textile patterns. Dodge spikes, sleepy hedgehogs and beetles across a year of seasons, with a level for each month and food boosts such as sprint, high jump, shield and air hop. Also known as a goat game or wall-jump platformer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -22,6 +22,9 @@ button.main{background:var(--coral);color:#fff;font-size:30px;padding:10px 30px;
 #hint{position:fixed;left:50%;top:74px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:var(--cream);color:var(--deep);padding:8px 16px;font-size:24px;text-align:center;box-shadow:0 0 0 3px var(--deep);pointer-events:none}
 #hint:empty,#hint[hidden],#pads[hidden]{display:none}
 #toast{position:fixed;left:50%;top:128px;transform:translateX(-50%);background:var(--leaf);color:var(--deep);padding:6px 14px;font-size:24px;white-space:nowrap;box-shadow:0 0 0 3px var(--deep);pointer-events:none}#toast:empty{display:none}
+#foods h3{grid-column:1/-1;font-weight:400;font-size:22px;line-height:1.1;text-align:left;border-bottom:2px solid #5b4769;padding-bottom:4px}#foods b{font-weight:400}
+#boosts{position:fixed;left:16px;top:76px;display:grid;gap:8px}#boosts[hidden],#boosts div[hidden]{display:none}#boosts div{background:var(--deep);color:var(--c);padding:3px 10px 6px;font-size:22px;line-height:1;min-width:96px;box-shadow:0 0 0 2px var(--c)}#boosts i{display:block;height:4px;margin-top:3px;background:var(--c);transform-origin:left}
+.touch #boosts{top:190px}
 #foods{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:14px 8px;width:100%;max-height:56vh;overflow-y:auto;touch-action:pan-y}#foods div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:20px;line-height:1}#foods canvas{height:44px;width:auto}#foods .off canvas{filter:brightness(0);opacity:.45}
 #pads{position:fixed;inset:auto 0 0;display:none;gap:10px;padding:0 14px calc(16px + env(safe-area-inset-bottom));align-items:flex-end}
 .touch #pads:not([hidden]){display:flex}#pads span{flex:1}
@@ -30,19 +33,22 @@ button.main{background:var(--coral);color:#fff;font-size:30px;padding:10px 30px;
 .touch #keys{bottom:auto;left:78px;top:22px}.touch #carrots{bottom:auto;top:22px;right:14px}.touch #lvname{display:none}.touch .hud{font-size:26px}.touch .hud canvas{height:24px}
 .panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:16px;text-align:center;background:#24183099}
 .panel[hidden],.hud[hidden]{display:none}
-#menu{background:none;justify-content:space-between;padding:5vh 16px 4vh}
+#menu{background:none;justify-content:space-between;gap:12px;padding:4vh 16px 14px}
+#credit{font-size:24px;line-height:1;text-shadow:2px 2px 0 var(--deep),-2px 0 0 var(--deep),0 -2px 0 var(--deep),2px 0 0 var(--deep),0 2px 0 var(--deep)}
 h1{font-weight:400;font-size:clamp(72px,19vmin,150px);line-height:.8;color:var(--cream);text-shadow:0 5px 0 var(--coral),0 10px 0 var(--deep),4px 0 0 var(--deep),-4px 0 0 var(--deep),0 -4px 0 var(--deep),4px 10px 0 var(--deep),-4px 10px 0 var(--deep)}
 h2{font-weight:400;font-size:52px;line-height:1}
 .row{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-items:center}
-.sheet{display:flex;flex-direction:column;gap:18px;align-items:center;max-width:620px;width:100%;background:var(--earth);padding:20px 18px 24px;box-shadow:0 0 0 4px var(--deep),0 -4px 0 4px var(--leaf)}
-#levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;width:100%}
-#levels button{padding:6px 0;font-size:32px;line-height:1;min-height:62px}
-#levels small{display:block;font-size:20px;color:#8a5a14}
-#levels button:disabled{background:#5b4769;color:#a590b4;box-shadow:0 0 0 3px var(--deep);cursor:default}#levels button:disabled small{color:#a590b4}
+.sheet{display:flex;flex-direction:column;gap:18px;align-items:center;max-width:690px;width:100%;background:var(--earth);padding:20px 18px 24px;box-shadow:0 0 0 4px var(--deep),0 -4px 0 4px var(--leaf)}
+#levels{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 10px;width:100%}
+.spring{--s:#ffc6d8}.summer{--s:#ffe588}.autumn{--s:#ffb878}.winter{--s:#d3e8fa}#levels button{background:var(--s)}
+#levels button{padding:4px 0;font-size:28px;line-height:1;min-height:54px}
+#levels small{display:block;font-size:18px;color:#5b3a2a}
+#levels button:disabled{background:color-mix(in srgb,var(--s) 22%,#4a3858);color:#c9b8d6;box-shadow:0 0 0 3px var(--deep);cursor:default}#levels button:disabled small{color:#c9b8d6}
 #scarf button{width:46px;padding:0}#scarf button[aria-pressed=true]{outline:4px solid var(--cream);outline-offset:3px}
 #scarf button:disabled{opacity:.35;cursor:default}
 .sheet p{font-size:22px}
-@media(max-height:520px){#menu{padding:10px 16px}h1{font-size:64px}.sheet{gap:10px;padding:10px 14px 14px}.sheet p{font-size:19px}#levels button{min-height:46px;font-size:26px}#levels small{display:inline;margin-left:4px}}
+@media(max-height:520px){#menu{padding:8px 16px 6px;gap:6px}#credit{position:absolute;right:16px;top:14px;font-size:20px}h1{font-size:48px}.sheet{gap:10px;padding:10px 14px 14px}.sheet p{font-size:19px}#levels button{min-height:44px;font-size:22px}#levels small{font-size:16px}#levels{gap:8px}}
+@media(max-width:480px){#levels{grid-template-columns:repeat(4,minmax(0,1fr))}#levels button{font-size:24px;min-height:50px}#levels small{font-size:17px}}
 </style></head>
 <body>
 <canvas id="view" aria-label="Game level"></canvas>
@@ -52,6 +58,7 @@ h2{font-weight:400;font-size:52px;line-height:1}
 <div class="hud" id="carrots" hidden><canvas></canvas><span></span></div>
 
 <div id="hint" hidden></div>
+<div id="boosts" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pads" hidden><i class="pad" data-k="l">◀</i><i class="pad" data-k="r">▶</i><span></span><i class="pad" data-k="d">▼</i><i class="pad jump" data-k="u">▲</i></div>
 
@@ -63,6 +70,7 @@ h2{font-weight:400;font-size:52px;line-height:1}
     <div id="levels"></div>
     <div class="row" id="scarf"></div>
   </div>
+  <p id="credit">2027 @nevertheless</p>
 </section>
 <section class="panel" id="book" hidden><h2>Forage</h2><div class="sheet"><div id="foods"></div><button class="main" id="bBack">Back</button></div></section>
 <section class="panel" id="pause" hidden><h2>Paused</h2><div class="row"><button class="main" id="bResume">Resume</button><button id="bRetry">Restart level</button><button id="bMenu">Menu</button></div></section>
