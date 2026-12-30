@@ -1,0 +1,9 @@
+{
+  "name": "tho-vot",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node start.js",
+    "check": "node --max-old-space-size=6000 check.js"
+  }
+}
