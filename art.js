@@ -24,33 +24,37 @@ function blob(x, col, cx, cy, rx, ry = rx) { // x.fine: half-pixel steps, for sm
 
 /* The goat, facing right. Pose = horns + ears + body + legs. c1, c2 = scarf colour and its shade. */
 function drawGoat(c1, c2, ear, legs, eye = 1, dy = 0) {
-  const [c, x] = mk(18, 22), p = (k, a, b, w, h) => px(x, PAL[k], a, b + dy, w, h); x.translate(0, 3);
+  const [c, x] = mk(18, 22), p = (k, a, b, w, h) => px(x, PAL[k], a + ox, b + dy + oy, w, h); x.translate(0, 3);
+  const down = ear === 'ram', bow = on => { [ox, oy] = down && on ? [2, 4] : [0, 0]; }; let ox = 0, oy = 0; // ramming: head down, horns first
   for (const [a, b] of legs) { px(x, PAL.f, a, b, 2, 18 - b); px(x, PAL.B, a, 18, 2, 1); }
   // tail and body
   p('e', 1, 11, 2, 2); p('e', 0, 12, 1, 2);
   p('e', 3, 9, 9, 7); p('e', 2, 10, 11, 5); p('f', 3, 15, 9, 1);
   // horns sweep back
+  bow(1);
   p('b', 8, 2, 2, 2); p('b', 6, 1, 3, 2); p('b', 4, 1, 3, 1); p('b', 3, 2, 1, 1);
   p('h', 11, 2, 3, 2); p('h', 10, 0, 3, 2); p('h', 8, -1, 4, 2); p('h', 6, -2, 4, 2); p('h', 5, -1, 1, 2); p('b', 11, 1, 1, 1); p('b', 9, 0, 1, 1); p('b', 7, -1, 1, 1);
   // scarf: an even band hugging the head from nape to chin. Drawn before the head, so the head sits inside it
+  bow(0);
   const q = (col, a, b, w, h = 1) => px(x, col, a, b + dy, w, h);
   q(C.line, 4, 7, 2, 4); q(C.line, 5, 10, 2, 3); q(C.line, 6, 12, 2, 2); q(C.line, 8, 14, 6); q(C.line, 1, 10, 4); q(C.line, 14, 12, 1, 2);
   q(c1, 5, 7, 3, 3); q(c1, 6, 10, 8, 2); q(c1, 7, 12, 7); q(c2, 8, 13, 6); q(c2, 7, 12, 1); q(c2, 6, 11, 1);
   q(c1, 1, 8, 4); q(c2, 1, 9, 4);
   // head and muzzle
+  bow(1);
   p('e', 8, 4, 7, 7); p('e', 7, 5, 9, 5); p('f', 12, 9, 4, 2); p('q', 14, 8, 2, 1); p('M', 13, 10, 2, 1);
   if (eye) { p('k', 10, 6, 1, 2); p('k', 14, 6, 1, 2); } else { p('k', 9, 7, 2, 1); p('k', 13, 7, 2, 1); }
   // ear
   // beard hangs off the chin, in front of the scarf
   p('e', 14, 11, 2, 1); p('e', 15, 12, 1, 1); p('f', 15, 13, 1, 1);
   if (ear === 'down') { p('f', 5, 5, 3, 2); p('f', 4, 6, 3, 3); p('p', 5, 7, 1, 2); }
-  if (ear === 'back') { p('f', 3, 5, 5, 2); p('p', 4, 6, 3, 1); }
+  if (ear === 'back' || down) { p('f', 3, 5, 5, 2); p('p', 4, 6, 3, 1); }
   if (ear === 'up') { p('f', 3, 3, 3, 2); p('f', 4, 4, 4, 2); p('p', 4, 4, 2, 1); }
   return outline(c);
 }
 const makeHero = (c1, c2) => { const goat = (...a) => drawGoat(c1, c2, ...a); return {
   run: [goat('back', [[2, 16], [5, 16], [10, 16], [13, 15]], 1, 0), goat('down', [[4, 16], [6, 16], [9, 16], [11, 16]], 1, -1), goat('back', [[5, 16], [7, 15], [8, 16], [10, 16]], 1, -1), goat('down', [[3, 16], [6, 16], [9, 16], [12, 16]], 1, 0)],
-  up: goat('down', [[1, 15], [4, 16], [10, 14], [13, 14]]), fall: goat('up', [[3, 16], [5, 16], [10, 16], [13, 15]]), slide: goat('up', [[4, 16], [6, 16], [11, 14], [13, 13]]),
+  up: goat('down', [[1, 15], [4, 16], [10, 14], [13, 14]]), fall: goat('up', [[3, 16], [5, 16], [10, 16], [13, 15]]), ram: goat('ram', [[1, 16], [4, 15], [11, 16], [14, 15]]), slide: goat('up', [[4, 16], [6, 16], [11, 14], [13, 13]]),
   idle: goat('down', [[3, 16], [6, 16], [9, 16], [11, 16]]), blink: goat('back', [[3, 16], [6, 16], [9, 16], [11, 16]], 0)
 }; };
 const KEY_ROWS = ['.yyyy.........', 'yYyyYy........', 'yy..yyyyyyyyyy', 'yy..yyYYYyYYyY', 'yYyyYy...yy.yy', '.YYYY....YY.YY'];

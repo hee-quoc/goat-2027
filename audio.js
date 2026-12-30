@@ -6,6 +6,7 @@ const Sound = (() => {
   const fx = {
     jump: () => tone(260, 620, .13), walljump: () => tone(330, 820, .14), land: () => tone(140, 70, .06, 'triangle', .14), turn: () => tone(180, 120, .05, 'triangle', .1),
     c: n => { const f = 660 * 2 ** (Math.min(n, 9) / 12); seq([f, f * 1.5], .05, 'square', .09); }, key: () => seq([523, 659, 784, 1047], .07, 'square', .11), flag: () => seq([392, 523, 659], .08, 'triangle', .22),
+    ram: () => tone(160, 420, .16, 'sawtooth', .09), hit: () => { tone(300, 60, .2, 'square', .2); tone(1100, 500, .08, 'square', .08); }, bonk: () => tone(120, 55, .14, 'square', .2), boing: () => tone(240, 620, .12, 'triangle', .2),
     boost: n => seq([392, 494, 587, 784].map(f => f * 2 ** (n * 3 / 12)), .045, 'triangle', .16), hop: () => tone(420, 1000, .14, 'triangle', .2), saved: () => { tone(900, 200, .25, 'triangle', .25); tone(1400, 700, .12, 'square', .07); },
     weave: n => seq([0, 4, 7, 9, 12, 16, 19, 21, 24, 19, 16, 12].map(v => 294 * 2 ** ((v + n * 2) / 12)), .1, 'triangle', .13),
     bounce: () => tone(200, 900, .2, 'triangle', .25), stomp: () => tone(420, 90, .14, 'square', .14), dead: () => tone(500, 60, .35, 'sawtooth', .12), win: () => seq([523, 659, 784, 1047, 784, 1047, 1319], .1, 'square', .11)

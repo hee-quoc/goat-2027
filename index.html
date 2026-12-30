@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Goat</title>
-<meta name="claude:search" content="A pixel-art platformer starring a little white goat in a red scarf. Run and jump with WASD, arrow keys or touch buttons, kick off walls to climb, eat leaves, herbs and grasses, and find coloured keys that weave the hills and clouds into textile patterns. Dodge spikes, sleepy hedgehogs and beetles across a year of seasons, with a level for each month and food boosts such as sprint, high jump, shield and air hop. Also known as a goat game or wall-jump platformer.">
+<meta name="claude:search" content="A pixel-art platformer starring a little white goat in a red scarf. Run and jump with WASD, arrow keys or touch buttons, kick off walls to climb, eat leaves, herbs and grasses, and find coloured keys that weave the hills and clouds into textile patterns. Dodge spikes, sleepy hedgehogs, ram beetles with its horns across a year of seasons, with a level for each month and food boosts such as sprint, high jump, shield and air hop. Also known as a goat game or wall-jump platformer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -29,7 +29,7 @@ button.main{background:var(--coral);color:#fff;font-size:30px;padding:10px 30px;
 #pads{position:fixed;inset:auto 0 0;display:none;gap:10px;padding:0 14px calc(16px + env(safe-area-inset-bottom));align-items:flex-end}
 .touch #pads:not([hidden]){display:flex}#pads span{flex:1}
 .pad{width:68px;height:68px;display:grid;place-items:center;font:28px/1 system-ui,sans-serif;background:#fff4dccc;color:var(--deep);box-shadow:0 0 0 3px var(--deep)}
-.pad.jump{width:84px;height:84px;background:#ff5a5fdd;color:#fff}.pad.on{background:var(--sun);color:var(--deep)}
+.pad.jump{width:84px;height:84px;background:#ff5a5fdd;color:#fff}.pad.ram{position:absolute;right:14px;bottom:calc(112px + env(safe-area-inset-bottom));width:84px;height:64px;font:30px/1 VT323,monospace;background:#ffc94add}.pad.on{background:var(--sun);color:var(--deep)}
 .touch #keys{bottom:auto;left:78px;top:22px}.touch #carrots{bottom:auto;top:22px;right:14px}.touch #lvname{display:none}.touch .hud{font-size:26px}.touch .hud canvas{height:24px}
 .panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:16px;text-align:center;background:#24183099}
 .panel[hidden],.hud[hidden]{display:none}
@@ -60,13 +60,13 @@ h2{font-weight:400;font-size:52px;line-height:1}
 <div id="hint" hidden></div>
 <div id="boosts" hidden></div>
 <div id="toast" role="status"></div>
-<div id="pads" hidden><i class="pad" data-k="l">◀</i><i class="pad" data-k="r">▶</i><span></span><i class="pad" data-k="d">▼</i><i class="pad jump" data-k="u">▲</i></div>
+<div id="pads" hidden><i class="pad" data-k="l">◀</i><i class="pad" data-k="r">▶</i><span></span><i class="pad ram" data-k="j">RAM</i><i class="pad" data-k="d">▼</i><i class="pad jump" data-k="u">▲</i></div>
 
 <section class="panel" id="menu">
   <h1>Goat</h1>
   <div class="sheet">
     <div class="row"><button class="main" id="bPlay">Play</button><button id="bBook">Forage</button><button id="bSound">Sound: on</button><button id="bFull">Full screen</button></div>
-    <p>A D to run, W to jump, S to drop fast. On a phone, use the on-screen buttons. Jump against a wall, then jump again to kick off it.</p>
+    <p>A D to run, W to jump, S to drop fast, J to ram beetles. On a phone, use the on-screen buttons. Jump against a wall, then jump again to kick off it.</p>
     <div id="levels"></div>
     <div class="row" id="scarf"></div>
   </div>

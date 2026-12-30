@@ -3,6 +3,9 @@ const T = 16, PW = 10, PH = 13;
 const P = { run: 1.75, acc: .24, stop: .3, air: .34, turn: .6, kick: 1.7, lock: 6, dive: 6.5, g: .25, jump: -5.1, wall: -4.7, bounce: -5.3, fall: 4.6, slide: 1, coyote: 6, buffer: 10 };
 // boosts from food: how long they last (steps) and what they change
 const BOOST = { fast: 270, high: 330, air: 420, run: 1.28, jump: 1.15, wall: 1.07, hop: -4.5 };
+// headbutt: how long it lasts, how fast, the wait before the next one, and how far the horns reach ahead
+const RAM = { time: 13, speed: 3.6, rest: 32, live: 9, reach: 6 }; // the horns still count until `tired` drops to `live`, while the goat slides to a stop
+const ramming = S => S.tired > RAM.live;
 const SLIME = { period: 200, calm: 115 };
 
 function buildLevel(d) {
@@ -33,20 +36,22 @@ const hits = (L, x, y) => {
 };
 const slimeSpiky = (s, t) => (t + s.ph) % SLIME.period >= SLIME.calm;
 const walkerAt = (w, t) => { const len = w.b - w.a, p = (t * .5) % (2 * len); return p < len ? { x: w.a + p, d: 1 } : { x: w.a + 2 * len - p, d: -1 }; };
-const newState = L => ({ x: L.start.x, y: L.start.y, vx: 0, vy: 0, lock: 0, dir: 1, ground: true, wall: 0, co: 0, wco: 0, ws: 0, buf: 0, held: false, cut: false, t: 0, fast: 0, high: 0, air: 0, hop: 0, shield: 0, safe: 0, dead: 0, killed: 0, win: false });
+const newState = L => ({ x: L.start.x, y: L.start.y, vx: 0, vy: 0, lock: 0, dir: 1, ground: true, wall: 0, co: 0, wco: 0, ws: 0, buf: 0, held: false, cut: false, t: 0, ram: 0, tired: 0, rheld: false, fast: 0, high: 0, air: 0, hop: 0, shield: 0, safe: 0, dead: 0, killed: 0, win: false });
 
-// inp = { x: -1|0|1, jump, down }
+// inp = { x: -1|0|1, jump, down, ram }
 function step(L, S, inp, ev) {
   const held = inp.jump;
-  S.t++; for (const k of ['fast', 'high', 'air', 'safe']) if (S[k]) S[k]--;
+  S.t++; for (const k of ['fast', 'high', 'air', 'safe', 'tired']) if (S[k]) S[k]--;
   const hurt = () => { if (S.safe) return; if (S.shield) { S.shield = 0; S.safe = 80; S.vy = -4.8; S.cut = false; S.ground = false; ev && ev('saved'); } else S.dead = 1; };
   if (held && !S.held) S.buf = P.buffer; else if (S.buf) S.buf--;
   S.held = held;
+  if (inp.ram && !S.rheld && !S.tired) { if (inp.x) S.dir = inp.x; S.ram = RAM.time; S.tired = RAM.rest; S.lock = 0; ev && ev('ram'); }
+  S.rheld = !!inp.ram;
   if (S.ground) S.co = P.coyote; else if (S.co) S.co--;
   if (S.wco) S.wco--;
   if (S.buf) {
     if (S.co) { S.vy = P.jump * (S.high ? BOOST.jump : 1); S.co = S.buf = S.wco = 0; S.ground = false; S.cut = true; ev && ev('jump'); }
-    else if (S.wco) { S.vy = P.wall * (S.high ? BOOST.wall : 1); S.dir = -S.ws; S.vx = S.dir * P.kick; S.lock = P.lock; S.buf = S.wco = 0; S.cut = true; ev && ev('walljump'); }
+    else if (S.wco) { S.vy = P.wall * (S.high ? BOOST.wall : 1); S.dir = -S.ws; S.vx = S.dir * P.kick; S.lock = P.lock; S.ram = 0; S.buf = S.wco = 0; S.cut = true; ev && ev('walljump'); }
     else if (S.air && S.hop) { S.vy = BOOST.hop; S.hop = S.buf = 0; S.cut = true; ev && ev('hop'); }
   }
   if (!held && S.cut && S.vy < 0) { S.vy *= .5; S.cut = false; }
@@ -54,7 +59,8 @@ function step(L, S, inp, ev) {
   S.vy = Math.min(S.vy + P.g + (inp.down && !S.ground ? .3 : 0), inp.down ? P.dive : P.fall);
   // horizontal
   S.wall = 0;
-  if (S.lock) S.lock--;
+  if (S.ram) { S.ram--; S.vx = S.dir * RAM.speed; }
+  else if (S.lock) S.lock--;
   else {
     const want = S.ground && inp.down ? 0 : inp.x * P.run * (S.fast ? BOOST.run : 1), a = !S.ground ? (want * S.vx < 0 ? P.turn : P.air) : want ? P.acc : P.stop;
     S.vx += Math.max(-a, Math.min(a, want - S.vx)); if (inp.x) S.dir = inp.x;
@@ -66,7 +72,7 @@ function step(L, S, inp, ev) {
     if (!S.ground && S.vy > -1.5 && feet - top <= 6 && !hits(L, nx, top - PH)) { S.y = top - PH; S.x = nx; S.vy = Math.max(S.vy, 0); }
     else {
       S.x = side > 0 ? Math.floor((nx + PW) / T) * T - PW : Math.ceil(nx / T) * T;
-      S.vx = 0;
+      if (S.ram) { S.ram = 0; S.tired = RAM.live; S.vx = -side * 1.5; S.lock = 7; ev && ev('bonk'); } else S.vx = 0;
       if (!S.ground && inp.x === side) { S.wall = side; if (!inp.down && S.vy > P.slide) S.vy = P.slide; }
     }
   }
@@ -90,8 +96,10 @@ function step(L, S, inp, ev) {
   L.walkers.forEach((w, i) => {
     if (S.killed >> i & 1) return;
     const e = walkerAt(w, S.t);
+    const front = ramming(S) ? RAM.reach : 0; // horns first: a charging goat hits before it can be hit
+    if (front && x2 + (S.dir > 0 ? front : 0) > e.x && S.x - (S.dir < 0 ? front : 0) < e.x + 13 && y2 > w.y + 1 && S.y < w.y + 11) { S.killed |= 1 << i; ev && ev('hit', { x: e.x, y: w.y, d: S.dir }); return; }
     if (x2 > e.x + 1 && S.x < e.x + 12 && y2 > w.y + 1 && S.y < w.y + 11) {
-      if (S.vy > 0 && y2 < w.y + 9) { S.killed |= 1 << i; S.vy = -4.2; S.cut = false; ev && ev('stomp', { x: e.x, y: w.y }); }
+      if (S.vy > 0 && y2 < w.y + 9) { S.vy = -4.2; S.cut = false; ev && ev('boing'); } // its shell is too hard to squash
       else hurt();
     }
   });

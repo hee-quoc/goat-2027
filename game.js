@@ -18,7 +18,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-let mon = 1, season = 'spring', look = 1, earthPat = null, toastT = 0, L, S, lv = 0, img, mode = 'menu', keys = { l: 0, r: 0, u: 0, d: 0 }, taps = new Map(), seq = 0, held = false, keyArt = [], thread = null, got, cp, deaths, frames, combo, cam = { x: 0, y: 0 }, parts = [], shake = 0, stop = 0, wipe = 0, deadT = 0, sq = 0, scarf = [], pops = {};
+let pressed = {}, mon = 1, season = 'spring', look = 1, earthPat = null, toastT = 0, L, S, lv = 0, img, mode = 'menu', keys = { l: 0, r: 0, u: 0, d: 0, j: 0 }, taps = new Map(), seq = 0, held = false, keyArt = [], thread = null, got, cp, deaths, frames, combo, cam = { x: 0, y: 0 }, parts = [], shake = 0, stop = 0, wipe = 0, deadT = 0, sq = 0, scarf = [], pops = {};
 const anim = { t: 0 }, heroes = []; // one sprite set per scarf colour, drawn on first use
 
 function load(n, done) {
@@ -52,7 +52,10 @@ function onEv(k, a) {
   if (k === 'bounce') { pops[a.x] = 12; sq = -1; ring(cx, fy, '#fff', 16); }
   if (k === 'hop') { sq = -1; ring(cx, fy, BOOSTS.air.col, 14); puff(cx, fy, 4, 1.4); }
   if (k === 'saved') { ring(cx, S.y + 6, BOOSTS.shield.col, 26); flash(cx, S.y + 6); bits(cx, S.y + 6, [BOOSTS.shield.col, PAL.w], 14); shake = still ? 0 : 4; }
-  if (k === 'stomp') { flash(a.x + 6, a.y + 4); bits(a.x + 6, a.y + 5, [PAL.c, PAL.C, C.line]); stop = 2; }
+  if (k === 'ram') { sq = .6; puff(cx - S.dir * 7, fy, 7, 1.4, .3); }
+  if (k === 'bonk') { shake = still ? 0 : 5; flash(cx + S.dir * 9, S.y + 7); puff(cx + S.dir * 9, S.y + 9, 5, 1.6, 1); }
+  if (k === 'boing') { sq = -1; ring(cx, fy, '#fff', 12); }
+  if (k === 'hit') { flash(a.x + 6, a.y + 4); bits(a.x + 6, a.y + 5, [PAL.c, PAL.C, C.line], 9); parts.push({ k: 'bug', x: a.x + 6, y: a.y + 4, vx: a.d * 3.2, vy: -3.6, t: 0, m: 60 }); shake = still ? 0 : 4; stop = 2; }
 }
 function boost(k) { const fresh = !S[k]; if (k === 'shield') S.shield = 1; else S[k] = BOOST[k]; if (k === 'air') S.hop = 1; if (fresh) { Sound.play('boost', ['fast', 'high', 'shield', 'air'].indexOf(k)); ring(S.x + 5, S.y + 6, BOOSTS[k].col, 20); } }
 const chips = {}; for (const k in BOOSTS) { const d = document.createElement('div'), n = document.createElement('span'), b = document.createElement('i'); d.append(n, b); n.textContent = BOOSTS[k].name; d.style.setProperty('--c', BOOSTS[k].col); d.hidden = true; $('boosts').append(d); chips[k] = d; }
@@ -64,8 +67,9 @@ function tick() {
     if (stop) { stop--; return; }
     if (deadT) { if (++deadT === 34) respawn(); }
     else {
-      frames++; step(L, S, input(), onEv); hint(); if (S.t % 3 === 0) showBoosts();
-      if (S.fast && Math.abs(S.vx) > 1.5 && S.t % 3 === 0) parts.push({ k: 'dash', x: S.x + 5 - S.dir * 9, y: S.y + 2 + Math.random() * 10, d: S.dir, t: 0, m: 10 });
+      frames++; step(L, S, input(), onEv); pressed = {}; // a press shorter than one step still counts once
+      hint(); if (S.t % 3 === 0) showBoosts();
+      if (S.ram || S.fast && Math.abs(S.vx) > 1.5 && S.t % 3 === 0) parts.push({ k: 'dash', c: S.ram ? '#ffffff' : 0, x: S.x + 5 - S.dir * 9, y: S.y + 2 + Math.random() * 10, d: S.dir, t: 0, m: 10 });
       if (S.ground && Math.abs(S.vx) > 1 && S.t % 4 === 0) parts.push({ k: 'puff', x: S.x + 5 - S.dir * 7, y: S.y + 12, vx: -S.dir * .2, vy: -.15, r: 1.5 + Math.random() * 2.2, t: 0, m: 18 });
       if (S.wall && S.vy > 0 && S.t % 4 === 0) parts.push({ k: 'puff', x: S.x + 5 + S.dir * 5, y: S.y + 2, vx: 0, vy: -.3, r: 2, t: 0, m: 14 });
       L.items.forEach((it, i) => { if (!got.has(i) && touches(S, it, 7)) { got.add(i); if (it.k === 'key') { Sound.play('key'); const p = PALETTES[mon - 1][it.n]; flash(it.x, it.y); ring(it.x, it.y, p[2], 24); bits(it.x, it.y, p, 18); Backdrop.start(it.n); if (still) Backdrop.w[it.n] = 1e5; thread = { x: it.x, y: it.y, t: 0 }; Sound.play('weave', it.n); } else { Sound.play('c', combo++); ring(it.x, it.y, '#fff'); bits(it.x, it.y, [PAL.g, PAL.l, PAL.G], 5, 1.4); if (!save.food[it.f]) { save.food[it.f] = 1; store(); $('toast').textContent = 'New: ' + FOOD[it.f].name; toastT = 130; } boost(FOOD[it.f].boost); } hud(); } });
@@ -76,13 +80,13 @@ function tick() {
   } else if (mode === 'win' && anim.t % 14 === 0) bits(cam.x + Math.random() * VW, cam.y + Math.random() * VH * .5, [PAL.r, PAL.y, PAL.c, PAL.g], 14);
   if (mode === 'pause') return;
   sq *= .82; if (shake) shake--; for (const k in pops) if (pops[k]) pops[k]--;
-  parts = parts.filter(p => { p.t++; if (p.vx !== undefined) { p.x += p.vx; p.y += p.vy; if (p.k === 'bit') p.vy += .14; } return p.t < p.m; });
+  parts = parts.filter(p => { p.t++; if (p.vx !== undefined) { p.x += p.vx; p.y += p.vy; if (p.k === 'bit') p.vy += .14; if (p.k === 'bug') p.vy += .24; } return p.t < p.m; });
   // scarf trails behind with inertia
   scarf[0].x = S.x + 5 - S.dir * 7; scarf[0].y = S.y + 4;
   for (let i = 1; i < scarf.length; i++) { const p = scarf[i], q = scarf[i - 1]; p.y += .35 + Math.sin(anim.t * .3 - i) * .35; p.x -= S.dir * .3; const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1; if (d > 2.3) { p.x = q.x + dx / d * 2.3; p.y = q.y + dy / d * 2.3; } }
   if (mode !== 'menu' && !deadT) { look += (S.dir - look) * .035; const a = clampCam(aim()); cam.x += (a.x - cam.x) * .12; cam.y += (a.y - cam.y) * .08; }
 }
-function respawn() { const t = S.t; S = newState(L); S.t = t; if (cp) { S.x = cp.x + 3; S.y = cp.y - PH; S.dir = cp.dir; } deadT = 0; combo = 0; wipe = 1; for (const p of scarf) { p.x = S.x; p.y = S.y; } snapCam(); S.held = !!input().jump; }
+function respawn() { const t = S.t; S = newState(L); S.t = t; if (cp) { S.x = cp.x + 3; S.y = cp.y - PH; S.dir = cp.dir; } deadT = 0; combo = 0; wipe = 1; for (const p of scarf) { p.x = S.x; p.y = S.y; } snapCam(); S.held = !!input().jump; S.rheld = !!input().ram; }
 function finish() {
   const [k, c] = hud(), all = L.items.length - 3, mo = LEVELS[lv].month, b = save.best[mo] || { k: 0, c: 0 }, s = (frames / 60).toFixed(1);
   save.best[mo] = { k: Math.max(b.k, k), c: Math.max(b.c, c), s: Math.min(b.s || 1e9, +s) }; store();
@@ -110,11 +114,12 @@ function draw() {
   L.walkers.forEach((w, i) => { if (S.killed >> i & 1) return; const e = walkerAt(w, (mode === 'menu' ? t : S.t) - 1 + A); if (vis(e.x)) at(BEETLE[(t >> 3) & 1], e.x - 1, w.y + 2, e.d < 0); });
   // butterflies
   for (let i = 0; i < 7; i++) { const b = L.items[(i * 5 + 1) % L.items.length], x = b.x + 30 + Math.sin(t * .017 + i * 2) * 22, y = b.y - 14 + Math.sin(t * .041 + i) * 9, o = (t + i * 3 >> 2) & 1; if (cell(L, x >> 4, y >> 4) === 0) { px(g, C.line, x, y, 1, 3); const c = [PAL.y, PAL.p, PAL.w][i % 3]; px(g, c, x - (o ? 3 : 1), y - 1, o ? 3 : 1, 3); px(g, c, x + 1, y - 1, o ? 3 : 1, 3); } }
-  for (const p of parts) if (p.k === 'dash') { g.fillStyle = BOOSTS.fast.col; g.fillRect(qz(p.x - (p.d > 0 ? 7 : 0)), qz(p.y), 7 * (1 - p.t / p.m), 1); } else if (p.k === 'puff') { const r = p.r * (1 - p.t / p.m); circle(p.x, p.y, r, r > 2 ? '#fff' : '#dff3fb'); }
+  for (const p of parts) if (p.k === 'dash') { g.fillStyle = p.c || BOOSTS.fast.col; g.fillRect(qz(p.x - (p.d > 0 ? 7 : 0)), qz(p.y), 7 * (1 - p.t / p.m), 1); } else if (p.k === 'puff') { const r = p.r * (1 - p.t / p.m); circle(p.x, p.y, r, r > 2 ? '#fff' : '#dff3fb'); }
   if (mode !== 'menu' && !deadT && mode !== 'win' && !(S.safe && (t >> 2) & 1)) hero(t);
   if (S.shield && mode !== 'menu' && !deadT && mode !== 'win') { const X = between(was.x, S.x) + 5, Y = between(was.y, S.y) + 4; g.fillStyle = BOOSTS.shield.col; for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8 + t * .03; g.fillRect(qz(X + Math.cos(a) * 14 - .5), qz(Y + Math.sin(a) * 14 - .5), k % 4 ? 1 : 2, k % 4 ? 1 : 2); } }
   for (const p of parts) { const u = p.t / p.m;
     if (p.k === 'bit') px(g, p.col, p.x, p.y, u < .6 ? 3 : 2, u < .6 ? 3 : 2);
+    if (p.k === 'bug') { const s = BEETLE[0]; g.save(); g.translate(qz(p.x), qz(p.y)); g.rotate(Math.round(p.t / 4) * Math.PI / 2 * Math.sign(p.vx)); g.drawImage(s, -(s.width >> 1), -(s.height >> 1)); g.restore(); }
     if (p.k === 'flash') { circle(p.x, p.y, 13 - Math.abs(p.t - 2) * 2, '#fff'); }
     if (p.k === 'ring') for (let k = 0; k < 10; k++) { const a = k * .628, R = p.R * Math.sqrt(u), q = u < .5 ? 3 : 2; px(g, p.col, p.x + Math.cos(a) * R - 1, p.y + Math.sin(a) * R - 1, q, q); }
     if (p.k === 'arc') { g.fillStyle = '#fff'; for (let k = -5; k <= 5; k++) { const w = (1 - Math.abs(k) / 6) * 4 * (1 - u); if (w > .5) g.fillRect(Math.round(p.x - p.d * (3 - Math.abs(k) * .5 + u * 5)), Math.round(p.y + k), Math.ceil(w), 1); } }
@@ -147,7 +152,7 @@ function hero(t) {
   const [c1, c2] = SCARVES[save.scarf], HERO = heroes[save.scarf] ||= makeHero(c1, c2);
   for (let i = scarf.length - 1; i > 0; i--) { const p = trail[i]; sq2(C.line, p, 2, 5, i > 5 ? 4 : 5); }
   for (let i = scarf.length - 1; i > 0; i--) { const p = trail[i]; sq2(i % 3 === 0 ? c2 : c1, p, 1, 3, i > 5 ? 2 : 3); }
-  const idle = S.ground && Math.abs(S.vx) < .3; let s = idle ? (t % 130 < 7 ? HERO.blink : HERO.idle) : HERO.run[(S.t / 4 | 0) % 4]; if (!S.ground) s = S.wall ? HERO.slide : S.vy < 0 ? HERO.up : HERO.fall;
+  const idle = S.ground && Math.abs(S.vx) < .3; let s = idle ? (t % 130 < 7 ? HERO.blink : HERO.idle) : HERO.run[(S.t / 4 | 0) % 4]; if (ramming(S)) s = HERO.ram; else if (!S.ground) s = S.wall ? HERO.slide : S.vy < 0 ? HERO.up : HERO.fall;
   const duck = idle && input().down ? .28 : 0;
   const w = Math.round(s.width * (1 + sq * .22)), h = Math.round(s.height * (1 - sq * .2 - duck)), X = qz(between(was.x, S.x) + 5), Y = qz(between(was.y, S.y) + PH + 2);
   g.save(); g.translate(X, Y); if (S.dir < 0) g.scale(-1, 1); g.drawImage(s, -(w >> 1), -h, w, h);
@@ -170,29 +175,29 @@ function menu() {
   $('scarf').replaceChildren(lab, ...SCARVES.map(([c, , need], i) => { const b = document.createElement('button'); b.style.background = c; b.disabled = keys < need; b.setAttribute('aria-pressed', save.scarf === i); b.setAttribute('aria-label', `Scarf ${i + 1}, needs ${need} keys`); b.title = `Needs ${need} keys`; b.onclick = () => { save.scarf = i; store(); menu(); }; return b; }));
   $('bBook').textContent = `Forage ${Object.keys(save.food).length}/${FOOD.length}`; $('bPlay').textContent = bestOf(0) ? 'Continue' : 'Play'; $('bSound').textContent = 'Sound: ' + (save.sound ? 'on' : 'off');
 }
-function input() { const on = k => keys[k] || [...taps.values()].includes(k); const h = [...taps.values()].filter(k => k === 'l' || k === 'r').pop(); /* latest key wins */ return { x: h ? (h === 'r' ? 1 : -1) : Math.sign(keys.r - keys.l), jump: !!on('u') || held, down: !!on('d') }; }
-function release() { held = false; taps.clear(); for (const k in keys) keys[k] = 0; lit(); }
+function input() { const on = k => keys[k] || [...taps.values()].includes(k); const h = [...taps.values()].filter(k => k === 'l' || k === 'r').pop(); /* latest key wins */ return { x: h ? (h === 'r' ? 1 : -1) : Math.sign(keys.r - keys.l), jump: !!(on('u') || held || pressed.u), down: !!on('d'), ram: !!(on('j') || pressed.j) }; }
+function release() { held = false; pressed = {}; taps.clear(); for (const k in keys) keys[k] = 0; lit(); }
 const lit = () => { for (const p of document.querySelectorAll('.pad')) p.classList.toggle('on', [...taps.values()].includes(p.dataset.k)); };
 // touch: sliding a finger between buttons works
 const padAt = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pad')?.dataset.k || (e.clientX > innerWidth * .6 ? 'u' : '');
 addEventListener('pointerdown', e => {
   if (e.pointerType !== 'mouse' && !document.body.classList.contains('touch')) { document.body.classList.add('touch'); resize(); }
   if (mode !== 'play' || e.target.closest('button,.panel')) return; e.preventDefault(); Sound.init();
-  if (e.pointerType === 'mouse' && !e.target.closest('.pad')) held = true; else { taps.set(e.pointerId, padAt(e)); lit(); }
+  if (e.pointerType === 'mouse' && !e.target.closest('.pad')) { held = true; pressed.u = 1; } else { taps.set(e.pointerId, padAt(e)); pressed[padAt(e)] = 1; lit(); }
 });
 addEventListener('pointermove', e => { if (taps.has(e.pointerId)) { taps.set(e.pointerId, padAt(e)); lit(); } });
 for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerType === 'mouse') held = false; taps.delete(e.pointerId); lit(); });
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
 addEventListener('contextmenu', e => e.preventDefault());
-const KEY = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyW: 'u', ArrowUp: 'u', Space: 'u', KeyS: 'd', ArrowDown: 'd' };
+const KEY = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyW: 'u', ArrowUp: 'u', Space: 'u', KeyS: 'd', ArrowDown: 'd', KeyJ: 'j', KeyK: 'j', ShiftLeft: 'j', ShiftRight: 'j' };
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') setMode('pause'); else if (mode === 'pause') setMode('play'); return; }
   if (e.code === 'KeyR' && (mode === 'play' || mode === 'pause')) return go(lv);
-  if (KEY[e.code] && mode === 'play') { e.preventDefault(); Sound.init(); if (!e.repeat) keys[KEY[e.code]] = ++seq; }
+  if (KEY[e.code] && mode === 'play') { e.preventDefault(); Sound.init(); if (!e.repeat) { keys[KEY[e.code]] = ++seq; pressed[KEY[e.code]] = 1; } }
 });
 addEventListener('keyup', e => { if (KEY[e.code]) keys[KEY[e.code]] = 0; });
 // level 1 hints: [from tile, to tile, keyboard text, touch text]
-const HINTS = [[0, 14, 'A D to run, W or Space to jump', '◀ ▶ to run, ▲ to jump'], [15, 28, 'Hold W longer to jump higher', 'Hold ▲ longer to jump higher'], [29, 36, 'Grasses, leaves, herbs and water each give a short boost', 'Grasses, leaves, herbs and water each give a short boost'], [58, 66, 'Land on the beetle to squash it', 'Land on the beetle to squash it'], [68, 77, 'Jump against the wall, press W again to kick up. Repeat to climb', 'Jump against the wall, tap ▲ again to kick up. Repeat to climb'], [78, 86, 'S to drop fast', '▼ to drop fast']];
+const HINTS = [[0, 14, 'A D to run, W or Space to jump', '◀ ▶ to run, ▲ to jump'], [15, 28, 'Hold W longer to jump higher', 'Hold ▲ longer to jump higher'], [29, 36, 'Grasses, leaves, herbs and water each give a short boost', 'Grasses, leaves, herbs and water each give a short boost'], [58, 66, 'Press J to ram the beetle', 'Tap RAM to charge the beetle'], [68, 77, 'Jump against the wall, press W again to kick up. Repeat to climb', 'Jump against the wall, tap ▲ again to kick up. Repeat to climb'], [78, 86, 'S to drop fast', '▼ to drop fast']];
 function hint() { const c = S.x / T, h = lv === 0 && HINTS.find(q => c >= q[0] && c < q[1] + 1), s = h ? h[document.body.classList.contains('touch') ? 3 : 2] : ''; if ($('hint').textContent !== s) $('hint').textContent = s; }
 const doze = () => { release(); if (mode === 'play') setMode('pause'); };
 addEventListener('blur', doze); document.addEventListener('visibilitychange', () => document.hidden && doze());

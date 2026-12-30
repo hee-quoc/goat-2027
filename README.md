@@ -23,6 +23,7 @@ The game opens at `http://localhost:5173`. Press Ctrl+C to stop it. Opening `ind
 | A / D or ← / → | Run |
 | W, ↑ or Space | Jump (hold to jump higher) |
 | S or ↓ | Drop fast |
+| J, K or Shift | Ram with the horns |
 | P or Esc | Pause |
 | R | Restart the level |
 
@@ -42,7 +43,7 @@ To climb, jump against a wall and press jump again to kick off it. On a phone, u
 | Herbs | Shield | Survive one hit from spikes or enemies |
 | Salt and water | Air hop | Jump again in mid-air for 7 seconds |
 
-Sleeping hedgehogs are safe to bounce on, until their spikes come out. Beetles can be squashed from above.
+Sleeping hedgehogs are safe to bounce on, until their spikes come out. Beetles have hard shells: jumping on one only bounces the goat off, so ram it instead.
 
 Progress is saved in the browser you play in.
 
